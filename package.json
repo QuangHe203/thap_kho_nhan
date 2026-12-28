@@ -1,25 +1,29 @@
 {
-    "name": "tricky-tower",
-    "private": true,
-    "version": "0.1.0",
-    "type": "module",
-    "scripts": {
-        "dev": "vite",
-        "build": "tsc --noEmit && vite build",
-        "typecheck": "tsc --noEmit",
-        "preview": "vite preview",
-        "lint": "eslint .",
-        "test": "vitest run"
-    },
-    "dependencies": {
-        "matter-js": "^0.20.0",
-        "phaser": "^3.90.0"
-    },
-    "devDependencies": {
-        "@types/matter-js": "^0.19.8",
-        "eslint": "^10.17.0",
-        "typescript": "^5.9.3",
-        "vite": "^6.0.0",
-        "vitest": "^5.1.2"
-    }
+  "name": "tricky-tower",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "prepare": "husky"
+  },
+  "dependencies": {
+    "matter-js": "^0.20.0",
+    "phaser": "^3.90.0"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@types/matter-js": "^0.19.8",
+    "eslint": "^10.17.0",
+    "husky": "^9.1.7",
+    "typescript": "^5.9.3",
+    "vite": "^6.0.0",
+    "vitest": "^5.1.2"
+  }
 }
