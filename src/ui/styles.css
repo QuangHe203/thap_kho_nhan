@@ -1,0 +1,10 @@
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#140b3d;color:#fff;font-family:"Trebuchet MS",system-ui,sans-serif}
+#wrap{position:relative;width:min(100vw,800px,111.1vh);aspect-ratio:800/720}
+#game,#game canvas{width:100%!important;height:100%!important}
+#hud{position:absolute;inset:0 0 auto;display:flex;gap:16px;align-items:center;padding:8px 12px;font-size:clamp(12px,2.2vw,18px)}
+#hud button{margin-left:auto}
+#overlay{position:absolute;inset:44px 0 0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+#overlay.dim{background:#140b3db8}
+h1{font-size:64px;margin:0;color:#ffd23f;text-shadow:0 6px 0 #ff4f6d}h2{font-size:42px;margin:0}
+button{pointer-events:auto;font:bold 18px inherit;padding:8px 22px;border:0;border-bottom:4px solid #c98a00;border-radius:10px;background:#ffd23f;color:#251650;cursor:pointer}
+button:focus-visible{outline:3px solid #fff}
