@@ -104,6 +104,9 @@ function strokeRuns(g: Graphics, points: Point[], visible: (p: Point) => boolean
     }
     run = [];
   };
-  for (const p of points) visible(p) ? run.push(p) : flush();
+  for (const p of points) {
+    if (visible(p)) run.push(p);
+    else flush();
+  }
   flush();
 }
