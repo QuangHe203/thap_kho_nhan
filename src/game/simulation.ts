@@ -118,6 +118,6 @@ export class Simulation {
   }
 
   snapshot(): Snapshot {
-    return { state: this.state, height: this.height, lives: G.maxLost - this.lost, placed: this.placed, time: this.time, next: this.next, hold: this.hold };
+    return { state: this.state, height: this.height, lives: G.maxLost - this.lost, placed: this.placed, time: this.time, next: this.next, hold: this.hold, vines: 0 };
   }
 }
