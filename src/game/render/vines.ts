@@ -3,7 +3,16 @@ import type { Point } from '../types';
 
 type Graphics = Phaser.GameObjects.Graphics;
 
-const VINE = { stem: 0x1f5a2a, light: 0x6fd84a, leaf: 0x3fa142, leafLight: 0xa6ee6a, glow: 0x9dff7a, flowers: [0xff8fb0, 0xffe066] };
+const VINE = {
+  stem: 0x1f5a2a,
+  stemLight: 0x355c23,
+  leaf: [0x245227, 0x2e642c, 0x3a7532, 0x295b29],
+  leafLight: 0x73af50,
+  vein: 0x6fa355,
+  root: 0x4a2e14,
+  glow: 0x9dff7a,
+  flowers: [0xff8fb0, 0xffe066],
+};
 
 const dist = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
 const lerp = (p: Point, q: Point, t: number): Point => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
@@ -60,25 +69,65 @@ export function drawVines(g: Graphics, outlines: Point[][], { magic, growth = 1,
       if (!visible(pt)) return;
       const side = i % 2 ? 1 : -1;
       if ((i + e) % 3 === 0) {
-        g.fillStyle(side > 0 ? VINE.leaf : VINE.leafLight).fillCircle(pt.x + nx * side * 2.5 * scale, pt.y + ny * side * 2.5 * scale, 2.2 * scale);
+        const dir = Math.atan2(q.y - p.y, q.x - p.x);
+        drawFicusLeaf(g, pt.x + nx * side * 2.5 * scale, pt.y + ny * side * 2.5 * scale,
+          dir + side * 0.75, 3.8 * scale, (i + e) % VINE.leaf.length);
+      }
+      if ((i + e) % 5 === 2) {
+        const rootDir = Math.atan2(ny * side, nx * side);
+        drawRoot(g, pt.x, pt.y, rootDir, scale);
       }
       if (magic && (i + e) % 7 === 3) g.fillStyle(VINE.flowers[e % 2]).fillCircle(pt.x, pt.y, 1.7 * scale);
     });
   });
 }
 
+function drawFicusLeaf(g: Graphics, x: number, y: number, angle: number, size: number, tone: number) {
+  const rotate = (px: number, py: number): Point => ({
+    x: x + px * Math.cos(angle) - py * Math.sin(angle),
+    y: y + px * Math.sin(angle) + py * Math.cos(angle),
+  });
+  const points = [
+    rotate(size * 0.06, 0),
+    rotate(-size * 0.08, -size * 0.38),
+    rotate(size * 0.30, -size * 0.42),
+    rotate(size * 0.55, 0),
+    rotate(size * 0.30, size * 0.42),
+    rotate(-size * 0.08, size * 0.38),
+  ];
+  g.lineStyle(0.9 * size / 3.8, 0x0f2411, 0.95);
+  g.fillStyle(VINE.leaf[tone], 1).fillPoints(points, true);
+  g.strokePoints(points, true);
+  g.lineStyle(0.55 * size / 3.8, VINE.vein, 0.9);
+  const start = rotate(size * 0.02, 0), end = rotate(size * 0.48, 0);
+  g.lineBetween(start.x, start.y, end.x, end.y);
+  const mid = rotate(size * 0.22, 0);
+  const leftUpper = rotate(size * 0.36, -size * 0.22);
+  const leftLower = rotate(size * 0.36, size * 0.22);
+  g.lineBetween(mid.x, mid.y, leftUpper.x, leftUpper.y);
+  g.lineBetween(mid.x, mid.y, leftLower.x, leftLower.y);
+}
+
+function drawRoot(g: Graphics, x: number, y: number, angle: number, scale: number) {
+  const len = 2.8 * scale;
+  g.lineStyle(0.6 * scale, VINE.root, 1);
+  g.lineBetween(x, y, x + Math.cos(angle) * len, y + Math.sin(angle) * len);
+  g.lineBetween(x + Math.cos(angle) * len * 0.45, y + Math.sin(angle) * len * 0.45,
+    x + Math.cos(angle + 0.7) * len * 0.75, y + Math.sin(angle + 0.7) * len * 0.75);
+}
+
 /** Strands joining two bound pieces where they meet; they grow from `a` towards `b`. */
-export function drawStrands(g: Graphics, a: Point[][], b: Point[][], growth: number) {
+export function drawStrands(g: Graphics, a: Point[][], b: Point[][], growth: number, scale = 1) {
   const pairs = a.flat()
     .map(p => { const q = closestPoint(b, [[p]]); return { p, q, d: dist(p, q) }; })
     .sort((x, y) => x.d - y.d);
   const picked: { p: Point; q: Point }[] = [];
   for (const pair of pairs) {
     if (picked.length === 3) break;
-    if (picked.every(other => dist(other.p, pair.p) > 6)) picked.push(pair);
+    if (picked.every(other => dist(other.p, pair.p) > 6 * scale)) picked.push(pair);
   }
   picked.forEach(({ p, q }, k) => {
-    const len = Math.max(dist(p, q), 1), bulge = (k % 2 ? 1 : -1) * (5 + k * 2);
+    const len = Math.max(dist(p, q), 1), bulge = (k % 2 ? 1 : -1) * (5 + k * 2) * scale;
     const nx = -(q.y - p.y) / len, ny = (q.x - p.x) / len;
     const control = { x: (p.x + q.x) / 2 + nx * bulge, y: (p.y + q.y) / 2 + ny * bulge };
     const points: Point[] = [];
@@ -89,9 +138,9 @@ export function drawStrands(g: Graphics, a: Point[][], b: Point[][], growth: num
         y: (1 - t) ** 2 * p.y + 2 * (1 - t) * t * control.y + t * t * q.y,
       });
     }
-    strokeRuns(g, points, () => true, 1);
+    strokeRuns(g, points, () => true, scale);
     const tip = points[points.length - 1];
-    g.fillStyle(VINE.leafLight).fillCircle(tip.x, tip.y, 2.4);
+    g.fillStyle(VINE.leafLight).fillCircle(tip.x, tip.y, 2.4 * scale);
   });
 }
 
@@ -100,13 +149,10 @@ function strokeRuns(g: Graphics, points: Point[], visible: (p: Point) => boolean
   const flush = () => {
     if (run.length > 1) {
       g.lineStyle(2.6 * scale, VINE.stem).strokePoints(run);
-      g.lineStyle(1.1 * scale, VINE.light).strokePoints(run);
+      g.lineStyle(1.1 * scale, VINE.stemLight).strokePoints(run);
     }
     run = [];
   };
-  for (const p of points) {
-    if (visible(p)) run.push(p);
-    else flush();
-  }
+  for (const p of points) visible(p) ? run.push(p) : flush();
   flush();
 }

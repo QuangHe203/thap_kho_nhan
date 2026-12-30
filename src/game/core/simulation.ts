@@ -4,7 +4,7 @@ import type { Active, Command, GameState, Kind, Snapshot, WorldView } from '../t
 import { cellCentres, createActive } from './activePiece';
 import { COMMANDS, type CommandTarget } from './commands';
 import type { PieceRandomizer } from './randomizer';
-import { calmTime, hasSettled, highestPoint, isDefeat, isHoldingTarget, isLost, isVictory, towerHeight, type Piece } from './rules';
+import { calmTime, hasSettled, highestPoint, isCalm, isDefeat, isHoldingTarget, isLost, isVictory, towerHeight, type Piece } from './rules';
 import { Ready, type Outcome, type SimulationContext, type SimulationState } from './states';
 import { TreeMagic, type Bond } from './treeMagic';
 
@@ -16,6 +16,7 @@ export class Simulation implements WorldView {
   private current: SimulationState = new Ready();
   private falling: Piece | null = null;
   private time = 0; private hold = 0; private lost = 0; private placed = 0; private height = 0; private blocks = 0;
+  private lostThisStep = false;
   private readonly magic: TreeMagic;
   private readonly context: SimulationContext = {
     spawn: () => this.spawn(),
@@ -30,7 +31,8 @@ export class Simulation implements WorldView {
   };
 
   constructor(private physics: PhysicsWorld, private randomizer: PieceRandomizer) {
-    physics.addPlatform(G.width / 2, G.platformY + 20, G.platformCells * G.cell, 40);
+    const thickness = G.cell * 1.25;
+    physics.addPlatform(G.boardWidth / 2, G.platformY + thickness / 2, G.platformCells * G.cell, thickness);
     this.magic = new TreeMagic(physics);
     this.next = randomizer.next();
   }
@@ -50,7 +52,7 @@ export class Simulation implements WorldView {
   }
 
   private spawn() {
-    this.active = createActive(this.next, G.width / 2, highestPoint(this.pieces) - G.spawnGap * G.cell);
+    this.active = createActive(this.next, G.boardWidth / 2, highestPoint(this.pieces) - G.spawnGap * G.cell);
     this.next = this.randomizer.next();
     this.active.treeMagic = this.magic.claim();
   }
@@ -63,7 +65,7 @@ export class Simulation implements WorldView {
     const body = this.physics.addPiece(cellCentres(active), G.cell);
     const magic = active.treeMagic;
     this.falling = { blockId: ++this.blocks, kind: active.kind, body, age: 0, calm: 0, landed: false,
-      hasTreeMagic: magic, hasVines: magic, vineGrowth: 1, vineSource: null, connectedBlocks: [],
+      hasTreeMagic: magic, hasVines: magic, vineGrowth: magic ? Math.max(0, active.vineGrowth) : 1, vineSource: null, connectedBlocks: [],
       get rigidGroupId() { return body.groupId; } };
     this.pieces.push(this.falling);
     this.active = null;
@@ -76,7 +78,7 @@ export class Simulation implements WorldView {
     if (isDefeat(this.lost)) return this.finish('GAME_OVER');
     this.settleFalling();
     this.magic.bindTouching(this.pieces);
-    this.magic.grow(this.pieces, dt);
+    this.magic.grow(this.pieces, this.active, dt);
     this.updateProgress(dt);
     if (isVictory(this.hold)) return this.finish('VICTORY');
     if (!this.active && !this.falling) this.spawn();
@@ -100,12 +102,15 @@ export class Simulation implements WorldView {
     if (p.landed) this.placed--;
     if (p === this.falling) this.falling = null;
     this.lost++;
+    // A piece falling off means the tower was not stable: the countdown starts over.
+    this.lostThisStep = true;
   }
 
   private settleFalling() {
     const f = this.falling;
     if (!f || !hasSettled(f)) return;
     f.landed = true;
+    if (isCalm(f)) f.body.sleep();
     this.placed++;
     this.falling = null;
   }
@@ -113,7 +118,8 @@ export class Simulation implements WorldView {
   private updateProgress(dt: number) {
     const tower = this.pieces.filter(p => p.landed);
     this.height = towerHeight(tower);
-    this.hold = isHoldingTarget(this.height, tower) ? this.hold + dt : 0;
+    this.hold = isHoldingTarget(this.height) && !this.lostThisStep ? this.hold + dt : 0;
+    this.lostThisStep = false;
   }
 
   private finish(outcome: Outcome) {

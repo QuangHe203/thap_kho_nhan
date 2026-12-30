@@ -19,6 +19,7 @@ export class TreeMagic {
   cast(active: Active | null) {
     this.charges = T.charges;
     if (!active) return;
+    if (!active.treeMagic) active.vineGrowth = -T.boltTime / T.castGrowTime;
     active.treeMagic = true;
     this.charges--;
   }
@@ -45,8 +46,9 @@ export class TreeMagic {
     }
   }
 
-  grow(pieces: readonly Piece[], dt: number) {
+  grow(pieces: readonly Piece[], active: Active | null, dt: number) {
     const step = dt / T.growTime;
+    if (active) active.vineGrowth = Math.min(1, active.vineGrowth + dt / T.castGrowTime);
     for (const p of pieces) p.vineGrowth = Math.min(1, p.vineGrowth + step);
     for (const bond of this.bonds) bond.growth = Math.min(1, bond.growth + step);
   }

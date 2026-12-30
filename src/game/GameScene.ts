@@ -1,59 +1,63 @@
 import Phaser from 'phaser';
-import { PHYSICS as P } from './config';
-import type { EventBus, GameEvents } from './events';
-import type { GameSession } from './GameSession';
-import { BackgroundRenderer } from './render/background';
-import { followPiece } from './render/camera';
-import { PreviewRenderer } from './render/previewRenderer';
-import { WizardRenderer } from './render/wizard';
-import { WorldRenderer } from './render/worldRenderer';
-import type { Command, Snapshot } from './types';
+import { BackgroundRenderer, loadBackground } from './render/background';
+import { Board } from './render/board';
+import { updateTowerView } from './render/camera';
+import { laneOf } from './render/lanes';
+import { WaterRenderer } from './render/water';
+import type { Command, TowerView } from './types';
 
 export interface CommandSource { poll(dt: number): Command[]; clear(): void; }
-export interface Hud { renderHud(snapshot: Snapshot | null): void; }
+export interface Hud { renderHud(towers: readonly TowerView[]): void; }
+/** The match as the server sends it. */
+export interface MatchSource {
+  /** Changes when a new match starts. */
+  readonly match: number;
+  towers(): TowerView[];
+  /** Whether this tab's player has a tower still in the race. */
+  canControl(): boolean;
+  send(commands: Command[]): void;
+}
 
-/** Drives the fixed-step loop and coordinates the camera and renderers. */
+/** Sends this tab's commands and draws every tower of the match, one per lane. */
 export class GameScene extends Phaser.Scene {
   private background!: BackgroundRenderer;
-  private wizard!: WizardRenderer;
-  private worldRenderer!: WorldRenderer;
-  private previewRenderer!: PreviewRenderer;
-  private acc = 0;
+  private water!: WaterRenderer;
+  private boards: Board[] = [];
+  private boardsMatch = -1;
 
   // Field names must not clash with Phaser.Scene's own `input` and `events`.
-  constructor(private session: GameSession, private commands: CommandSource, private hud: Hud, private bus: EventBus<GameEvents>) {
+  constructor(private feed: MatchSource, private commands: CommandSource, private hud: Hud) {
     super('game');
+  }
+
+  preload() {
+    loadBackground(this);
   }
 
   create() {
     this.background = new BackgroundRenderer(this);
-    this.wizard = new WizardRenderer(this);
-    this.worldRenderer = new WorldRenderer(this);
-    this.previewRenderer = new PreviewRenderer(this);
-    this.bus.on('sessionReset', () => this.resetView());
-    this.session.menu();
+    this.water = new WaterRenderer(this);
   }
 
   update(time: number, delta: number) {
-    const world = this.session.world;
-    if (world) {
-      this.acc += Math.min(delta, 100);
-      while (this.acc >= P.step) {
-        this.session.step(this.commands.poll(P.step / 1000));
-        this.acc -= P.step;
-      }
-      if (world.active) followPiece(this.cameras.main, world.active.y, delta);
-    }
+    // The server runs the simulation; keys only turn into commands while this player's tower is in play.
+    const commands = this.commands.poll(delta / 1000);
+    if (commands.length > 0 && this.feed.canControl()) this.feed.send(commands);
+    const towers = this.feed.towers();
+    this.syncBoards(towers);
+    updateTowerView(this.cameras.main);
     this.background.update(time);
-    this.wizard.update(time, world?.active ?? null, this.cameras.main, delta);
-    this.worldRenderer.draw(world);
-    this.previewRenderer.draw(world?.next ?? null, world?.nextHasVines ?? false);
-    this.hud.renderHud(this.session.snapshot());
+    towers.forEach((tower, i) => this.boards[i].draw(tower, laneOf(i, towers.length), this.scale.width, time, delta));
+    this.water.update(time);
+    this.hud.renderHud(towers);
   }
 
-  private resetView() {
-    this.acc = 0;
+  /** Boards are created when a match starts (never before) and dropped once the room is back to waiting. */
+  private syncBoards(towers: TowerView[]) {
+    if (this.boardsMatch === this.feed.match && this.boards.length === towers.length) return;
+    this.boards.forEach(board => board.destroy());
+    this.boards = towers.map(tower => new Board(this, tower));
+    this.boardsMatch = this.feed.match;
     this.commands.clear();
-    this.cameras.main.scrollY = 0;
   }
 }

@@ -2,9 +2,9 @@ import Matter from 'matter-js';
 import { PHYSICS as P } from '../config';
 import type { Point } from '../types';
 import type { PhysicsWorld, PieceBody } from './PhysicsWorld';
-const { Engine, Bodies, Body, Composite } = Matter;
+const { Engine, Bodies, Body, Composite, Sleeping } = Matter;
 
-const MATERIAL = { friction: P.friction, frictionStatic: P.frictionStatic, restitution: P.restitution, density: P.density };
+const MATERIAL = { friction: P.friction, frictionStatic: P.frictionStatic, restitution: P.restitution, density: P.density, slop: P.slop };
 
 /** One Matter.js compound body holding the squares of every piece in it. */
 class RigidGroup {
@@ -20,6 +20,8 @@ class MatterPiece implements PieceBody {
   outlines(): Point[][] { return this.parts.map(part => part.vertices); }
   speed() { return Body.getSpeed(this.group.body); }
   spin() { return Body.getAngularSpeed(this.group.body); }
+  sleep() { Sleeping.set(this.group.body, true); }
+  isSleeping() { return this.group.body.isSleeping; }
   capFallSpeed(max: number) {
     const body = this.group.body, v = Body.getVelocity(body);
     if (v.y > max) Body.setVelocity(body, { x: v.x, y: max });
@@ -35,7 +37,11 @@ class MatterPiece implements PieceBody {
 
 /** The only module that knows about Matter.js. */
 export class MatterWorld implements PhysicsWorld {
-  private engine = Engine.create({ positionIterations: P.positionIterations, velocityIterations: P.velocityIterations });
+  private engine = Engine.create({
+    positionIterations: P.positionIterations,
+    velocityIterations: P.velocityIterations,
+    enableSleeping: true,
+  });
   private owners = new Map<Matter.Body, MatterPiece>();
   private groups = 0;
 
@@ -43,7 +49,7 @@ export class MatterWorld implements PhysicsWorld {
 
   addPlatform(centreX: number, centreY: number, width: number, height: number) {
     Composite.add(this.engine.world, Bodies.rectangle(centreX, centreY, width, height,
-      { isStatic: true, friction: P.friction, frictionStatic: P.frictionStatic }));
+      { isStatic: true, friction: P.friction, frictionStatic: P.frictionStatic, slop: P.slop }));
   }
 
   addPiece(centres: Point[], size: number): PieceBody {
@@ -72,18 +78,27 @@ export class MatterWorld implements PhysicsWorld {
     if (keep === other) return;
     const old = [keep.body, other.body];
     const mass = old.reduce((sum, body) => sum + body.mass, 0);
-    const inertia = old.reduce((sum, body) => sum + body.inertia, 0);
     const velocity = old.reduce((sum, body) => {
       const v = Body.getVelocity(body);
       return { x: sum.x + v.x * body.mass / mass, y: sum.y + v.y * body.mass / mass };
     }, { x: 0, y: 0 });
-    const spin = old.reduce((sum, body) => sum + Body.getAngularVelocity(body) * body.inertia / inertia, 0);
+    const olds = old.map(body => ({
+      position: { ...body.position }, velocity: Body.getVelocity(body),
+      spin: Body.getAngularVelocity(body), mass: body.mass, inertia: body.inertia,
+    }));
 
     old.forEach(body => Composite.remove(this.engine.world, body));
     // The squares keep their world-space vertices, so nothing moves or turns when merged.
     keep.body = this.compound(old.flatMap(body => body.parts.slice(1)));
+    const centre = keep.body.position;
+    // Angular momentum about the new centre, including each group's motion around it.
+    const momentum = olds.reduce((sum, o) => {
+      const rx = o.position.x - centre.x, ry = o.position.y - centre.y;
+      const vx = o.velocity.x - velocity.x, vy = o.velocity.y - velocity.y;
+      return sum + o.inertia * o.spin + INERTIA_SCALE * o.mass * (rx * vy - ry * vx);
+    }, 0);
     Body.setVelocity(keep.body, velocity);
-    Body.setAngularVelocity(keep.body, spin);
+    Body.setAngularVelocity(keep.body, momentum / keep.body.inertia);
     for (const piece of other.members) {
       piece.group = keep;
       keep.members.add(piece);
@@ -110,8 +125,28 @@ export class MatterWorld implements PhysicsWorld {
 
   private compound(parts: Matter.Body[]) {
     // Matter adopts the array and inserts the parent body into it, so hand it a copy.
-    const body = Body.create({ parts: [...parts], ...MATERIAL, frictionAir: P.frictionAir });
+    const body = Body.create({
+      parts: [...parts],
+      ...MATERIAL,
+      frictionAir: P.frictionAir,
+      sleepThreshold: P.sleepThreshold,
+    });
+    Body.setInertia(body, compoundInertia(body));
     Composite.add(this.engine.world, body);
     return body;
   }
+}
+
+/** Matter scales every body's true inertia by this factor for solver stability. */
+const INERTIA_SCALE = 4;
+
+/**
+ * Matter sums only the parts' own inertia, leaving out the parallel-axis term, so a big
+ * merged group would turn as easily as a single square.
+ */
+function compoundInertia(body: Matter.Body) {
+  return body.parts.slice(1).reduce((sum, part) => {
+    const dx = part.position.x - body.position.x, dy = part.position.y - body.position.y;
+    return sum + part.inertia + INERTIA_SCALE * part.mass * (dx * dx + dy * dy);
+  }, 0);
 }

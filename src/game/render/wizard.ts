@@ -1,165 +1,458 @@
 import type Phaser from 'phaser';
-import { GAME as G } from '../config';
-import type { Active } from '../types';
+import { GAME as G, TREE_MAGIC as T } from '../config';
+import { BOARD_SCALE } from './lanes';
 
-type Graphics = Phaser.GameObjects.Graphics;
 type Point = { x: number; y: number };
 
-const PAL = {
-  line: 0x2a1f3d,
-  robe: 0x3d5bd9, robeLight: 0x6f8cf0, robeDark: 0x2a3fa8,
-  trim: 0xffd23f, cape: 0xe0414f, capeDark: 0xa82638,
-  skin: 0xffd1a8, cheek: 0xff9aa8, beard: 0xffffff, beardShade: 0xd9e1f5,
-  wand: 0x6b3a1f, star: 0xfff27a,
-  cloud: 0xffffff, cloudShade: 0xd5e1fb, cloudLine: 0x91a8de,
-  glow: 0xfff6c0
-};
+/** World pixels per unit of the 320x360 drawing; the board's scale-up is undone so the mage keeps its screen size. */
+const SCALE = 0.7 / 3 / BOARD_SCALE;
+/** Space between the mage and the house, so it fits in its lane beside the tower. */
+const TOWER_GAP = 6;
+/** From the texture centre to the right edge of the drawing. */
+const HALF_WIDTH = 138 * SCALE;
+const HOME = { x: G.boardWidth / 2 - G.platformCells * G.cell / 2 - TOWER_GAP - HALF_WIDTH, y: G.platformY - 76 };
+/** Texture pixels per unit of the drawing, so it is not shrunk too far on screen. */
+const RESOLUTION = 0.5;
+// Wand sphere centre (202,100) relative to the 320x360 texture centre.
+const WAND_TIP = { x: 42, y: -80 };
+const TEXTURE_KEY = 'cloud-mage';
+const FLASH_MS = 350;
+/** The bolt reaches the piece in TREE_MAGIC.boltTime, then lingers and fades. */
+const BOLT_MS = T.boltTime * 1000 + 260;
+const BOLT_JITTER_MS = 30;
+const TOWER_FOLLOW_START = 5;
+const TOWER_FOLLOW_DISTANCE = 0.65;
+/** Hover bob: about 1cm (37.5px) from top to bottom on a 720px screen. */
+const BOB_AMPLITUDE = 37.5 / 2 / BOARD_SCALE;
 
-/** Screen position of the cloud centre; the wizard is fixed to the screen like a HUD sidekick. */
-const HOME = { x: 110, y: 300 };
-const SCALE = 1.35;
-const SHOULDER = { x: 10, y: -48 };
-const WAND_TIP = 56;
-
-/** A little wizard on a cloud floating beside the tower, waving a wand at the falling piece. */
+/** Cloud mage drawn procedurally from the SRS/wizz.js template. */
 export class WizardRenderer {
-  private root: Phaser.GameObjects.Container;
-  private cape: Graphics;
-  private arm: Graphics;
-  private magic: Graphics;
-  private angle = -0.8;
+  private root: Phaser.GameObjects.Image;
+  private magic: Phaser.GameObjects.Graphics;
+  private flashLeft = 0;
+  private boltLeft = 0;
+  private boltTarget: Point | null = null;
+  private boltPath: Point[] = [];
+  private boltForks: Point[][] = [];
+  private boltFlicker = 1;
+  private boltJitter = 0;
+  private towerY = HOME.y;
+  private baseY = HOME.y;
 
-  constructor(scene: Phaser.Scene) {
-    this.cape = scene.add.graphics();
-    const body = scene.add.graphics();
-    drawBody(body);
-    this.arm = scene.add.graphics().setPosition(SHOULDER.x, SHOULDER.y);
-    drawArm(this.arm);
-    this.root = scene.add.container(HOME.x, HOME.y, [this.cape, body, this.arm]).setScrollFactor(0).setScale(SCALE);
-    this.magic = scene.add.graphics().setScrollFactor(0).setDepth(2);
+  /** `shakes`: the bolt's impact shakes the camera; only for the local player's mage, so others' casts do not. */
+  constructor(private scene: Phaser.Scene, board: Phaser.GameObjects.Container, private shakes = true) {
+    createCloudMageTexture(scene);
+    this.root = scene.add.image(HOME.x, HOME.y, TEXTURE_KEY)
+      .setOrigin(0.5, 0.5)
+      .setScale(SCALE / RESOLUTION);
+    this.magic = scene.add.graphics();
+    // Behind the house and pieces, with the spells drawn over them.
+    board.addAt(this.root, 0);
+    board.add(this.magic);
   }
 
-  update(time: number, active: Readonly<Active> | null, camera: Phaser.Cameras.Scene2D.Camera, delta: number) {
+  /** Lights the wand tip in response to a player action. */
+  cast() {
+    this.flashLeft = FLASH_MS;
+  }
+
+  /** Tree magic: a green bolt from the wand tip to the piece in hand. */
+  castTreeMagic() {
+    this.boltLeft = BOLT_MS;
+    this.boltJitter = 0;
+  }
+
+  /** Follows the tower top while the camera stays fixed. */
+  followHeight(height: number) {
+    const rise = Math.max(0, height - TOWER_FOLLOW_START) * G.cell * TOWER_FOLLOW_DISTANCE;
+    this.towerY = Math.max(120, HOME.y - rise);
+  }
+
+  /** `target` is the centre of the piece in hand, if any; the bolt keeps aiming at it. */
+  update(time: number, delta: number, target: Point | null = null) {
     const t = time / 1000;
-    this.root.setPosition(HOME.x + Math.sin(t * 0.7) * 4, HOME.y + Math.sin(t * 1.6) * 6);
-    drawCape(this.cape.clear(), t);
-
-    const shoulder = { x: this.root.x + SHOULDER.x * SCALE, y: this.root.y + SHOULDER.y * SCALE };
-    const target = active ? pieceCentre(active, camera) : null;
-    const aim = target ? Math.atan2(target.y - shoulder.y, target.x - shoulder.x) : -0.7 + Math.sin(t * 1.4) * 0.25;
-    const goal = clampAngle(aim) + Math.sin(t * (target ? 7 : 3)) * (target ? 0.22 : 0.12);
-    this.angle += (goal - this.angle) * (1 - Math.exp(-delta / 90));
-    this.arm.setRotation(this.angle);
-
-    const tip = { x: shoulder.x + Math.cos(this.angle) * WAND_TIP * SCALE, y: shoulder.y + Math.sin(this.angle) * WAND_TIP * SCALE };
-    this.drawFlash(t, tip, target !== null);
+    const targetY = Math.max(120, this.towerY);
+    // Ease the resting height separately so the bob is not fed back into it and amplified.
+    this.baseY += (targetY - this.baseY) * (1 - Math.exp(-delta / 350));
+    this.root.setPosition(
+      HOME.x + Math.sin(t * 0.7) * 2,
+      this.baseY + Math.sin(t * 1.6) * BOB_AMPLITUDE
+    );
+    this.flashLeft = Math.max(0, this.flashLeft - delta);
+    const tip: Point = {
+      x: this.root.x + WAND_TIP.x * SCALE,
+      y: this.root.y + WAND_TIP.y * SCALE
+    };
+    this.drawFlash(tip, this.flashLeft / FLASH_MS);
+    this.updateBolt(tip, target, delta);
   }
 
-  /** Wand tip glows softly and flashes in time with each flick while casting. */
-  private drawFlash(t: number, tip: Point, casting: boolean) {
+  private updateBolt(tip: Point, target: Point | null, delta: number) {
+    if (target) this.boltTarget = target;
+    const wasFlying = BOLT_MS - this.boltLeft < T.boltTime * 1000;
+    this.boltLeft = Math.max(0, this.boltLeft - delta);
+    if (this.boltLeft <= 0 || !this.boltTarget) return;
+    const elapsed = BOLT_MS - this.boltLeft;
+    const reach = Math.min(1, elapsed / (T.boltTime * 1000));
+    if (wasFlying && reach >= 1 && this.shakes) this.scene.cameras.main.shake(90, 0.0025);
+    const fade = Math.min(1, this.boltLeft / 160);
+    this.boltJitter -= delta;
+    if (this.boltJitter <= 0) {
+      this.boltPath = zigzag(tip, this.boltTarget, 18);
+      this.boltForks = forks(this.boltPath);
+      this.boltFlicker = 0.75 + Math.random() * 0.25;
+      this.boltJitter = BOLT_JITTER_MS;
+    }
+    const path = partial(this.boltPath, reach);
+    const g = this.magic, a = fade * this.boltFlicker, end = this.boltTarget;
+    const stroke = (pts: Point[], w: number) => {
+      g.lineStyle(w * 3.2, 0x2bff5e, 0.22 * a).strokePoints(pts);
+      g.lineStyle(w * 1.6, 0x7dff5a, 0.9 * a).strokePoints(pts);
+      g.lineStyle(w * 0.6, 0xffffff, a).strokePoints(pts);
+    };
+    stroke(path, 4);
+    if (reach >= 1) for (const fork of this.boltForks) stroke(fork, 2);
+    // Wand tip burst.
+    g.fillStyle(0x7dff5a, 0.45 * a).fillCircle(tip.x, tip.y, 9 + 4 * fade);
+    g.fillStyle(0xffffff, a).fillCircle(tip.x, tip.y, 3.5);
+    if (reach < 1) return;
+    // Impact: white flash, expanding shockwave and sparks flying out.
+    const impact = Math.min(1, (elapsed - T.boltTime * 1000) / (BOLT_MS - T.boltTime * 1000));
+    g.fillStyle(0xffffff, 0.9 * (1 - impact)).fillCircle(end.x, end.y, 10 * (1 - impact) + 3);
+    g.fillStyle(0x2bff5e, 0.35 * a).fillCircle(end.x, end.y, 16 + 10 * impact);
+    g.lineStyle(3 * (1 - impact) + 0.5, 0xb6ff9a, 0.9 * (1 - impact)).strokeCircle(end.x, end.y, 8 + impact * 44);
+    g.lineStyle(2, 0xeaffd8, 0.9 * (1 - impact));
+    for (let i = 0; i < 10; i++) {
+      const ang = i * Math.PI / 5 + 0.3, r0 = 6 + impact * 26, r1 = r0 + 10 * (1 - impact);
+      g.lineBetween(end.x + Math.cos(ang) * r0, end.y + Math.sin(ang) * r0, end.x + Math.cos(ang) * r1, end.y + Math.sin(ang) * r1);
+    }
+    sparkle(g, end.x, end.y, 3 + 4 * (1 - impact), a);
+  }
+
+  private drawFlash(tip: Point, flash: number) {
     const g = this.magic.clear();
-    const glow = 0.5 + 0.5 * Math.sin(t * 4);
-    g.fillStyle(PAL.star, 0.2 + glow * 0.15).fillCircle(tip.x, tip.y, 8 + glow * 3);
-    if (!casting) return;
-
-    const flash = Math.pow(Math.max(0, Math.sin(t * 7)), 6);
-    if (flash < 0.02) return;
-    g.fillStyle(PAL.glow, 0.5 * flash).fillCircle(tip.x, tip.y, 14 + flash * 10);
-    sparkle(g, tip.x, tip.y, 4 + flash * 6, 0xffffff, flash);
+    if (flash <= 0) return;
+    g.fillStyle(0x5ce1ff, 0.35 * flash).fillCircle(tip.x, tip.y, 3 + flash * 2);
+    g.fillStyle(0xc4f7ff, 0.5 * flash).fillCircle(tip.x, tip.y, 4 + flash * 3);
+    sparkle(g, tip.x, tip.y, 1.5 + flash * 2, flash);
   }
 }
 
-function pieceCentre({ cells, x, y }: Readonly<Active>, camera: Phaser.Cameras.Scene2D.Camera): Point {
-  const s = G.cell;
-  const cx = cells.reduce((sum, c) => sum + c[0], 0) / cells.length, cy = cells.reduce((sum, c) => sum + c[1], 0) / cells.length;
-  return { x: x + (cx + 0.5) * s - camera.scrollX, y: y + (cy + 0.5) * s - camera.scrollY };
+/** Jagged lightning path from `a` to `b`, pinned at both ends. */
+function zigzag(a: Point, b: Point, spread: number): Point[] {
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1, segments = Math.max(4, Math.round(len / 12));
+  const nx = -(b.y - a.y) / len, ny = (b.x - a.x) / len;
+  const points: Point[] = [];
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments, offset = i === 0 || i === segments ? 0 : (Math.random() - 0.5) * spread;
+    points.push({ x: a.x + (b.x - a.x) * t + nx * offset, y: a.y + (b.y - a.y) * t + ny * offset });
+  }
+  return points;
 }
 
-/** Keep the arm pointing up/right, toward the tower, so it never swings through the body. */
-function clampAngle(a: number) {
-  return Math.max(-2.3, Math.min(0.6, a));
+/** Short side branches splitting off the main bolt. */
+function forks(path: Point[]): Point[][] {
+  const out: Point[][] = [];
+  for (let k = 0; k < 3; k++) {
+    const i = 1 + Math.floor(Math.random() * Math.max(1, path.length - 2)), from = path[i];
+    const ang = Math.random() * Math.PI * 2, len = 10 + Math.random() * 16;
+    out.push(zigzag(from, { x: from.x + Math.cos(ang) * len, y: from.y + Math.sin(ang) * len }, 6));
+  }
+  return out;
 }
 
-function sparkle(g: Graphics, x: number, y: number, s: number, color: number, alpha: number) {
-  g.fillStyle(color, alpha).fillPoints([
-    { x, y: y - s * 2 }, { x: x + s * 0.6, y: y - s * 0.6 }, { x: x + s * 2, y }, { x: x + s * 0.6, y: y + s * 0.6 },
-    { x, y: y + s * 2 }, { x: x - s * 0.6, y: y + s * 0.6 }, { x: x - s * 2, y }, { x: x - s * 0.6, y: y - s * 0.6 }
+/** The first `reach` (0 to 1) of a polyline. */
+function partial(path: Point[], reach: number): Point[] {
+  const n = path.length - 1, shown = reach * n, whole = Math.floor(shown);
+  const out = path.slice(0, whole + 1);
+  if (whole < n) {
+    const a = path[whole], b = path[whole + 1], t = shown - whole;
+    out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  }
+  return out;
+}
+
+function sparkle(g: Phaser.GameObjects.Graphics, x: number, y: number, size: number, alpha: number) {
+  g.fillStyle(0xffffff, alpha).fillPoints([
+    { x, y: y - size * 2 },
+    { x: x + size * 0.6, y: y - size * 0.6 },
+    { x: x + size * 2, y },
+    { x: x + size * 0.6, y: y + size * 0.6 },
+    { x, y: y + size * 2 },
+    { x: x - size * 0.6, y: y + size * 0.6 },
+    { x: x - size * 2, y },
+    { x: x - size * 0.6, y: y - size * 0.6 }
   ], true);
 }
 
-function drawCape(g: Graphics, t: number) {
-  const flap = (k: number) => Math.sin(t * 5 + k) * 4;
-  const pts = [
-    { x: -12, y: -56 }, { x: 4, y: -54 },
-    { x: -10, y: -20 }, { x: -30 + flap(0), y: -18 + flap(1) * 0.5 },
-    { x: -46 + flap(1), y: -28 + flap(2) }, { x: -40 + flap(2), y: -40 + flap(3) * 0.5 }
-  ];
-  g.fillStyle(PAL.line).fillPoints(pts.map(p => ({ x: p.x + (p.x < -5 ? -2 : 1), y: p.y + 2 })), true);
-  g.fillStyle(PAL.cape).fillPoints(pts, true);
-  g.fillStyle(PAL.capeDark).fillPoints([pts[0], { x: -6, y: -44 }, pts[5]], true);
+function circle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string, stroke = true) {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  if (stroke) ctx.stroke();
 }
 
-function drawBody(g: Graphics) {
-  // Robe.
-  const robe = [{ x: -16, y: -56 }, { x: 16, y: -56 }, { x: 25, y: -6 }, { x: -25, y: -6 }];
-  g.fillStyle(PAL.line).fillPoints(robe.map(p => ({ x: p.x * 1.15, y: p.y - 2 })), true);
-  g.fillStyle(PAL.robe).fillPoints(robe, true);
-  g.fillStyle(PAL.robeDark).fillPoints([{ x: 6, y: -56 }, { x: 16, y: -56 }, { x: 25, y: -6 }, { x: 10, y: -6 }], true);
-  g.fillStyle(PAL.robeLight).fillRect(-12, -52, 4, 30);
-  g.fillStyle(PAL.line).fillRect(-21, -33, 42, 9);
-  g.fillStyle(PAL.trim).fillRect(-20, -31, 40, 5);
-  g.fillStyle(PAL.trim).fillCircle(-6, -42, 2.5).fillCircle(8, -18, 2.5);
-  // Off hand resting on the hip.
-  g.fillStyle(PAL.line).fillCircle(-19, -30, 6.5);
-  g.fillStyle(PAL.skin).fillCircle(-19, -30, 4.5);
-
-  drawCloud(g);
-
-  // Head with a fluffy beard.
-  g.fillStyle(PAL.line).fillCircle(2, -68, 17);
-  g.fillStyle(PAL.skin).fillCircle(2, -68, 15);
-  g.fillStyle(PAL.line).fillPoints([{ x: -13, y: -64 }, { x: 19, y: -64 }, { x: 4, y: -34 }], true);
-  g.fillStyle(PAL.beard).fillPoints([{ x: -10, y: -63 }, { x: 16, y: -63 }, { x: 4, y: -38 }], true);
-  g.fillStyle(PAL.beard).fillCircle(-5, -60, 6).fillCircle(4, -57, 7).fillCircle(12, -60, 6);
-  g.fillStyle(PAL.beardShade).fillCircle(4, -48, 3);
-  // Moustache, nose, eyes and rosy cheeks — looking toward the tower.
-  g.fillStyle(PAL.beard).fillEllipse(4, -62, 12, 5).fillEllipse(13, -62, 12, 5);
-  g.fillStyle(PAL.cheek).fillCircle(12, -65, 4.5);
-  g.fillStyle(PAL.cheek, 0.7).fillCircle(-6, -66, 3.5);
-  g.fillStyle(PAL.line).fillEllipse(3, -72, 5, 8).fillEllipse(12, -72, 5, 8);
-  g.fillStyle(0xffffff).fillCircle(4, -74, 1.4).fillCircle(13, -74, 1.4);
-
-  // Pointy hat with a curled tip and a star.
-  const hat = [{ x: -16, y: -78 }, { x: 18, y: -78 }, { x: 8, y: -100 }, { x: -6, y: -114 }, { x: -20, y: -116 }, { x: -10, y: -104 }];
-  g.fillStyle(PAL.line).fillPoints(hat.map(p => ({ x: p.x * 1.1, y: p.y - 2 })), true);
-  g.fillStyle(PAL.robe).fillPoints(hat, true);
-  g.fillStyle(PAL.robeDark).fillPoints([{ x: 4, y: -78 }, { x: 18, y: -78 }, { x: 8, y: -100 }], true);
-  g.fillStyle(PAL.trim).fillCircle(-20, -116, 4);
-  g.fillStyle(PAL.line).fillRoundedRect(-24, -84, 50, 11, 5);
-  g.fillStyle(PAL.robeLight).fillRoundedRect(-22, -82, 46, 7, 4);
-  g.fillStyle(PAL.trim).fillRect(-13, -90, 28, 5);
-  sparkle(g, 2, -96, 3, PAL.trim, 1);
+function cloudPath(ctx: CanvasRenderingContext2D) {
+  ctx.beginPath();
+  ctx.moveTo(78, 250);
+  ctx.bezierCurveTo(38, 255, 32, 305, 76, 315);
+  ctx.bezierCurveTo(88, 342, 138, 345, 162, 326);
+  ctx.bezierCurveTo(188, 346, 240, 342, 252, 312);
+  ctx.bezierCurveTo(298, 305, 298, 248, 256, 240);
+  ctx.bezierCurveTo(248, 206, 208, 200, 186, 218);
+  ctx.bezierCurveTo(165, 234, 132, 242, 114, 224);
+  ctx.bezierCurveTo(96, 216, 78, 228, 78, 250);
+  ctx.closePath();
 }
 
-function drawCloud(g: Graphics) {
-  const puffs: [number, number, number][] = [[-40, -2, 18], [-18, -8, 24], [10, -9, 25], [38, -3, 19], [0, 4, 24], [-28, 6, 16], [26, 6, 16]];
-  g.fillStyle(PAL.cloudLine);
-  for (const [x, y, r] of puffs) g.fillCircle(x, y, r + 3);
-  g.fillStyle(PAL.cloudShade);
-  for (const [x, y, r] of puffs) g.fillCircle(x, y, r);
-  g.fillStyle(PAL.cloud);
-  for (const [x, y, r] of puffs) g.fillCircle(x - r * 0.08, y - r * 0.22, r * 0.8);
+function mouthPath(ctx: CanvasRenderingContext2D) {
+  ctx.beginPath();
+  ctx.moveTo(127, 134);
+  ctx.lineTo(185, 152);
+  ctx.bezierCurveTo(176, 184, 130, 176, 127, 134);
+  ctx.closePath();
 }
 
-/** Drawn along +x from the shoulder so the whole arm can rotate toward its target. */
-function drawArm(g: Graphics) {
-  g.lineStyle(5, PAL.line).lineBetween(18, 0, WAND_TIP - 4, 0);
-  g.lineStyle(3, PAL.wand).lineBetween(18, 0, WAND_TIP - 4, 0);
-  g.fillStyle(PAL.line).fillRoundedRect(-5, -8, 26, 16, 7);
-  g.fillStyle(PAL.robe).fillRoundedRect(-3, -6, 22, 12, 6);
-  g.fillStyle(PAL.trim).fillRect(14, -6, 4, 12);
-  g.fillStyle(PAL.line).fillCircle(22, 0, 6.5);
-  g.fillStyle(PAL.skin).fillCircle(22, 0, 4.5);
-  g.fillStyle(PAL.line).fillCircle(WAND_TIP, 0, 7);
-  sparkle(g, WAND_TIP, 0, 3.5, PAL.star, 1);
+/** Port of SRS/wizz.js: draws the 320x360 cloud mage into a canvas texture. */
+function createCloudMageTexture(scene: Phaser.Scene) {
+  if (scene.textures.exists(TEXTURE_KEY)) return;
+  const tex = scene.textures.createCanvas(TEXTURE_KEY, 320 * RESOLUTION, 360 * RESOLUTION)!;
+  const ctx = tex.getContext();
+  ctx.scale(RESOLUTION, RESOLUTION);
+  const OUTLINE = '#1e132b';
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // Red cape
+  ctx.save();
+  ctx.fillStyle = '#a81e2c';
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(105, 165);
+  ctx.bezierCurveTo(60, 145, 45, 180, 18, 178);
+  ctx.bezierCurveTo(45, 195, 70, 210, 110, 200);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#d42c3b';
+  ctx.beginPath();
+  ctx.moveTo(102, 168);
+  ctx.quadraticCurveTo(60, 155, 32, 177);
+  ctx.quadraticCurveTo(65, 175, 102, 185);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Floating gem
+  ctx.save();
+  ctx.translate(275, 22);
+  ctx.rotate(0.25);
+  ctx.fillStyle = '#7e86c9';
+  ctx.strokeStyle = '#3d4073';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, -14);
+  ctx.lineTo(13, -5);
+  ctx.lineTo(10, 11);
+  ctx.lineTo(-7, 13);
+  ctx.lineTo(-13, -3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#a9b2eb';
+  ctx.beginPath();
+  ctx.moveTo(0, -10);
+  ctx.lineTo(7, -3);
+  ctx.lineTo(-2, 4);
+  ctx.lineTo(-8, -2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Striped robe
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(104, 155);
+  ctx.quadraticCurveTo(95, 230, 110, 265);
+  ctx.lineTo(222, 265);
+  ctx.quadraticCurveTo(222, 200, 198, 155);
+  ctx.closePath();
+  ctx.fillStyle = '#2d47b8';
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.strokeStyle = '#5874e6';
+  ctx.lineWidth = 5;
+  for (let x = 100; x <= 230; x += 11) {
+    ctx.beginPath();
+    ctx.moveTo(x, 150);
+    ctx.lineTo(x + 12, 270);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.restore();
+
+  // Raised left arm
+  ctx.save();
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 5;
+  ctx.fillStyle = '#9cd9f7';
+  ctx.beginPath();
+  ctx.ellipse(90, 162, 16, 12, 0.7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  circle(ctx, 76, 146, 14, '#d4846a');
+  ctx.restore();
+
+  // Hood and face
+  ctx.save();
+  ctx.fillStyle = '#2173c9';
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(96, 130);
+  ctx.bezierCurveTo(92, 85, 135, 78, 175, 102);
+  ctx.bezierCurveTo(205, 120, 212, 155, 196, 182);
+  ctx.lineTo(108, 170);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#5bb8f5';
+  ctx.beginPath();
+  ctx.moveTo(104, 122);
+  ctx.bezierCurveTo(106, 94, 135, 88, 160, 102);
+  ctx.quadraticCurveTo(128, 102, 114, 128);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#c9785f';
+  ctx.beginPath();
+  ctx.moveTo(106, 148);
+  ctx.quadraticCurveTo(104, 112, 128, 104);
+  ctx.lineTo(166, 118);
+  ctx.quadraticCurveTo(176, 102, 190, 108);
+  ctx.bezierCurveTo(206, 122, 208, 160, 184, 178);
+  ctx.bezierCurveTo(155, 198, 110, 178, 106, 148);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Eyes
+  ctx.lineWidth = 3.5;
+  circle(ctx, 136, 122, 6, '#ffffff');
+  circle(ctx, 185, 134, 5.5, '#ffffff');
+
+  // Big grin
+  ctx.save();
+  mouthPath(ctx);
+  ctx.fillStyle = '#3b1526';
+  ctx.fill();
+  ctx.clip();
+  ctx.fillStyle = '#e02f5e';
+  ctx.beginPath();
+  ctx.ellipse(150, 168, 22, 14, 0.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#63132b';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 4;
+  mouthPath(ctx);
+  ctx.stroke();
+  ctx.restore();
+
+  // Antenna with red bobble
+  ctx.save();
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(166, 118);
+  ctx.quadraticCurveTo(172, 92, 168, 74);
+  ctx.stroke();
+  ctx.lineWidth = 5;
+  circle(ctx, 169, 55, 19, '#d91e41');
+  circle(ctx, 164, 49, 8, '#ff4d6d', false);
+  ctx.restore();
+
+  // Red collar and gold medal
+  ctx.save();
+  ctx.fillStyle = '#c92030';
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(100, 158);
+  ctx.quadraticCurveTo(148, 212, 206, 180);
+  ctx.lineTo(202, 202);
+  ctx.quadraticCurveTo(148, 232, 98, 178);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  for (let i = 0; i < 9; i++) {
+    const t = i / 8;
+    circle(ctx, 110 + t * 88, 176 + Math.sin(t * Math.PI) * 20, 2.5, '#ffcf33', false);
+  }
+  circle(ctx, 158, 205, 17, '#ffdf6e');
+  ctx.strokeStyle = '#e09b24';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(144, 200);
+  ctx.quadraticCurveTo(156, 216, 172, 202);
+  ctx.stroke();
+  ctx.restore();
+
+  // Staff and right hand
+  ctx.save();
+  ctx.fillStyle = '#9cd9f7';
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.ellipse(212, 182, 12, 10, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(204, 114);
+  ctx.lineTo(234, 232);
+  ctx.stroke();
+  ctx.strokeStyle = '#8c4b23';
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.moveTo(204, 114);
+  ctx.lineTo(234, 232);
+  ctx.stroke();
+  ctx.strokeStyle = OUTLINE;
+  circle(ctx, 202, 100, 12, '#5ce1ff');
+  circle(ctx, 199, 96, 5, '#c4f7ff', false);
+  circle(ctx, 220, 178, 12, '#d4846a');
+  ctx.restore();
+
+  // Cloud with shaded underside
+  ctx.save();
+  cloudPath(ctx);
+  ctx.fillStyle = '#f2f3fa';
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = '#9ea4c4';
+  ctx.beginPath();
+  ctx.moveTo(30, 292);
+  ctx.quadraticCurveTo(90, 316, 156, 302);
+  ctx.quadraticCurveTo(215, 318, 295, 285);
+  ctx.lineTo(300, 360);
+  ctx.lineTo(30, 360);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  cloudPath(ctx);
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.restore();
+
+  tex.refresh();
 }

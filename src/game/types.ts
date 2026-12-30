@@ -8,8 +8,11 @@ export const SHAPES: Record<Kind, Cell[]> = {
   L: [[-1,0],[0,0],[1,0],[1,-1]], J: [[-1,-1],[-1,0],[0,0],[1,0]], S: [[-1,0],[0,0],[0,-1],[1,-1]],
   Z: [[-1,-1],[0,-1],[0,0],[1,0]] };
 export interface Point { readonly x: number; readonly y: number; }
-/** treeMagic: the piece carries vines and binds to pieces it touches. */
-export interface Active { kind: Kind; cells: Cell[]; x: number; y: number; treeMagic: boolean; }
+/**
+ * treeMagic: the piece carries vines and binds to pieces it touches.
+ * vineGrowth: up to 1 as vines spread from the piece's centre; below 0 while the cast's bolt is on its way.
+ */
+export interface Active { kind: Kind; cells: Cell[]; x: number; y: number; treeMagic: boolean; vineGrowth: number; }
 export interface PieceView {
   readonly blockId: number;
   readonly kind: Kind;
@@ -34,3 +37,18 @@ export interface WorldView {
 export interface Snapshot { state: GameState; height: number; lives: number; placed: number; time: number; next: Kind; hold: number;
   /** Pieces still to get vines, including the one in hand. */
   vines: number; }
+/** One player's tower as drawn on screen. */
+export interface TowerView {
+  readonly playerId: string;
+  readonly name: string;
+  /** Controlled from this tab. */
+  readonly local: boolean;
+  /** Lost its pieces or its owner left; no longer in the race. */
+  readonly eliminated: boolean;
+  readonly winner: boolean;
+  readonly world: WorldView;
+  readonly snapshot: Snapshot;
+  /** Running counts of handled commands and tree magic casts; an increase plays the mage's effect. */
+  readonly actions: number;
+  readonly casts: number;
+}
