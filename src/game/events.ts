@@ -1,4 +1,5 @@
 import type { Frame, RoomView } from '../net/protocol';
+import type { Snapshot } from './types';
 
 /** connecting: opening a socket; online: in the room; offline: lost, retrying; rejected: room full; left: left on purpose. */
 export type ConnectionStatus = 'connecting' | 'online' | 'offline' | 'rejected' | 'left';
@@ -7,6 +8,8 @@ export interface GameEvents {
   status: ConnectionStatus;
   room: RoomView;
   frame: Frame;
+  sessionReset: undefined;
+  stateChanged: Snapshot | null;
 }
 
 export class EventBus<Events> {
