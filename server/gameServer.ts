@@ -24,7 +24,7 @@ export function attachGameServer(http: Server, options: RoomOptions = {}): GameS
   const sockets = new Map<string, WebSocket>();
 
   const onUpgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
-    if (new URL(req.url ?? '/', 'http://localhost').pathname !== WS_PATH) return;
+    if (new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`).pathname !== WS_PATH) return;
     wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req));
   };
   http.on('upgrade', onUpgrade);
@@ -133,9 +133,9 @@ export function attachGameServer(http: Server, options: RoomOptions = {}): GameS
     let frameDue = false;
     while (acc >= P.step) {
       acc -= P.step;
-      const playing = room.state === 'PLAYING';
+      const moving = room.state === 'PLAYING' || room.petrifying;
       room.step();
-      if (playing && ++steps % STEPS_PER_FRAME === 0) frameDue = true;
+      if (moving && ++steps % STEPS_PER_FRAME === 0) frameDue = true;
     }
     if (room.revision !== sentRevision) {
       sentRevision = room.revision;

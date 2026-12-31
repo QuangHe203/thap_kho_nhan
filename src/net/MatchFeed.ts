@@ -1,9 +1,9 @@
-import { PHYSICS as P } from '../game/config';
+import { GAME as G, GIANT_SPELL, PHYSICS as P } from '../game/config';
 import type { EventBus, GameEvents } from '../game/events';
 import type { MatchSource } from '../game/GameScene';
 import { outlines } from '../game/core/pose';
 import type { Active, BondView, Cell, Command, PieceView, TowerView } from '../game/types';
-import { LANDED, STEPS_PER_FRAME, TREE_MAGIC, VINES, type Frame, type PieceFrame, type TowerFrame } from './protocol';
+import { GIANT, LANDED, STEPS_PER_FRAME, STONE, TREE_MAGIC, VINES, type Frame, type PieceFrame, type TowerFrame } from './protocol';
 import type { RoomClient } from './RoomClient';
 
 const FRAME_MS = STEPS_PER_FRAME * P.step;
@@ -56,8 +56,9 @@ export class MatchFeed implements MatchSource {
         winner: room?.winners?.includes(tower.playerId) ?? false,
         world: world(before, tower, t),
         snapshot: { state: tower.state, height: tower.height, lives: tower.lives, placed: tower.placed, time: tower.time,
-          next: tower.next, hold: tower.hold, vines: tower.vines },
-        actions: tower.actions, casts: tower.casts,
+          next: tower.next, hold: tower.hold, vines: tower.vines, giants: tower.giants },
+        spells: tower.spells,
+        actions: tower.actions, casts: tower.casts, giantCasts: tower.giantCasts,
       };
     });
   }
@@ -79,23 +80,24 @@ function world(before: TowerFrame | undefined, now: TowerFrame, t: number) {
     const va = views.get(a), vb = views.get(b);
     if (va && vb) bonds.push({ a: va, b: vb, growth });
   }
-  return { pieces: [...views.values()], bonds, active: active(before?.active ?? null, now.active, t), next: now.next, nextHasVines: now.nextHasVines };
+  return { pieces: [...views.values()], bonds, active: active(before?.active ?? null, now.active, t), next: now.next, nextHasVines: now.nextHasVines, impact: now.impact };
 }
 
 function piece(before: PieceFrame | undefined, now: PieceFrame, t: number): MutablePiece {
   const origin = before ? { x: lerp(before.x, now.x, t), y: lerp(before.y, now.y, t) } : { x: now.x, y: now.y };
   const angle = before ? lerpAngle(before.angle, now.angle, t) : now.angle;
-  const squares = outlines({ origin, angle, cells: pairs(now.cells) });
+  const size = G.cell * (now.flags & GIANT ? GIANT_SPELL.scale : 1);
+  const squares = outlines({ origin, angle, size, cells: pairs(now.cells) });
   return {
     blockId: now.id, kind: now.kind,
     landed: (now.flags & LANDED) !== 0, hasTreeMagic: (now.flags & TREE_MAGIC) !== 0, hasVines: (now.flags & VINES) !== 0,
-    vineGrowth: now.vineGrowth, vineSource: null,
+    vineGrowth: now.vineGrowth, vineSource: null, stone: (now.flags & STONE) !== 0,
     body: { outlines: () => squares },
   };
 }
 
-/** The piece in hand only slides sideways; anything else (a new piece, a turn) shows at once. */
+/** A piece in hand eases between frames; a new piece, turn or enlargement shows at once. */
 function active(before: Active | null, now: Active | null, t: number): Active | null {
-  if (!now || !before || before.kind !== now.kind || before.y !== now.y || !sameCells(before, now)) return now;
-  return { ...now, x: lerp(before.x, now.x, t) };
+  if (!now || !before || before.kind !== now.kind || before.giant !== now.giant || !sameCells(before, now)) return now;
+  return { ...now, x: lerp(before.x, now.x, t), y: lerp(before.y, now.y, t) };
 }

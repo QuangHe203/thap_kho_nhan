@@ -54,8 +54,9 @@ export class UI {
     const s = tower.snapshot;
     const name = `<b class="name">${escape(tower.name)}${tower.local ? ' (you)' : ''}</b>`;
     const badge = tower.winner ? '<span class="badge win">🏆 Winner</span>' : tower.eliminated ? '<span class="badge out">Out</span>' : '';
-    const hud = `${name}${badge}<span>Height <b>${s.height.toFixed(1)}</b> / ${G.targetHeight}</span><span>Lives <b>${'♥'.repeat(Math.max(0, s.lives))}</b></span>` +
-      (s.vines > 0 ? `<span class="vines">Vines <b>${s.vines}</b></span>` : '') + (s.hold > 0 && !tower.eliminated ? '<span>Hold steady!</span>' : '');
+    const hud = `${name}${badge}` +
+      (s.vines > 0 ? `<span class="vines">Vines <b>${s.vines}</b></span>` : '') +
+      (s.giants > 0 ? `<span class="giants">Giant <b>${s.giants}</b></span>` : '') + (s.hold > 0 && !tower.eliminated ? '<span>Hold steady!</span>' : '');
     if (hud !== lane.hudText) lane.hud.innerHTML = lane.hudText = hud;
     this.renderCountdown(lane, tower);
   }

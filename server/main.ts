@@ -7,6 +7,8 @@ import { attachGameServer } from './gameServer';
 /** Production: serves the built client from dist/ and the room's WebSocket on the same port. */
 const ROOT = resolve(import.meta.dirname, '..', 'dist');
 const PORT = Number(process.env.PORT ?? 8787);
+const HOST = process.env.HOST ?? '0.0.0.0';
+const PUBLIC_URL = process.env.PUBLIC_URL?.replace(/\/$/, '') ?? `http://localhost:${PORT}`;
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png',
   '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon',
@@ -14,7 +16,7 @@ const TYPES: Record<string, string> = {
 
 const http = createServer(async (req, res) => {
   try {
-    const path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
+    const path = decodeURIComponent(new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`).pathname);
     const file = normalize(join(ROOT, path === '/' ? 'index.html' : path));
     if (!file.startsWith(ROOT + sep)) return void res.writeHead(403).end();
     if (!(await stat(file)).isFile()) throw new Error('not a file');
@@ -26,4 +28,4 @@ const http = createServer(async (req, res) => {
 });
 
 attachGameServer(http);
-http.listen(PORT, () => console.log(`Tower Rush on http://localhost:${PORT}`));
+http.listen(PORT, HOST, () => console.log(`Tower Rush on ${PUBLIC_URL}`));

@@ -1,10 +1,13 @@
 import Phaser from 'phaser';
 import { GAME as G } from '../config';
+import { cellCentres, cellSize } from '../core/activePiece';
 import { centre, pose } from '../core/pose';
 import type { Active, PieceView, Point, WorldView } from '../types';
 import { BrickLayer } from './brickTexture';
 import { addHouse } from './house';
 import { closestPoint, drawStrands, drawVines } from './vines';
+import { BOARD_SCALE } from './lanes';
+import { SURFACE } from './water';
 
 /** Vines and shadows are sized for 32px cells. */
 const DETAIL_SCALE = G.cell / 32;
@@ -54,8 +57,8 @@ export class WorldRenderer {
     for (const outline of outlines)
       this.g.fillStyle(0x000000, 0.22)
         .fillPoints(outline.map(v => new Phaser.Math.Vector2(v.x + 4 * DETAIL_SCALE, v.y + 5 * DETAIL_SCALE)), true);
-    const { angle, origin, cells } = pose(outlines);
-    this.bricks.rotated(piece.kind, cells, cells[0], origin.x, origin.y, angle, G.cell, piece.hasVines);
+    const { angle, origin, size, cells } = pose(outlines);
+    this.bricks.rotated(piece.kind, cells, cells[0], origin.x, origin.y, angle, size, piece.stone);
     if (piece.hasVines) this.drawPieceVines(piece);
   }
 
@@ -66,19 +69,23 @@ export class WorldRenderer {
     drawVines(this.top, outlines, { magic: piece.hasTreeMagic, growth: piece.vineGrowth, origin, scale: DETAIL_SCALE });
   }
 
-  private drawActive({ kind, cells, x, y, treeMagic, vineGrowth }: Readonly<Active>) {
-    const s = G.cell, xs = cells.map(c => c[0]);
-    // Guide column showing where the piece will fall.
-    this.g.fillStyle(0xffffff, 0.08).fillRect(x + Math.min(...xs) * s, y, (Math.max(...xs) - Math.min(...xs) + 1) * s, G.platformY - y);
-    const vines = treeMagic && vineGrowth > 0;
-    this.bricks.upright(kind, cells, x, y, s, vines);
-    if (!vines) return;
+  private drawActive(active: Readonly<Active>) {
+    const { kind, cells, x, y, treeMagic, vineGrowth } = active;
+    const s = cellSize(active), xs = cells.map(c => c[0]);
+    const guideTop = G.platformY - G.platformScreenY / BOARD_SCALE;
+    const waterY = G.platformY + (G.height * SURFACE - G.platformScreenY) / BOARD_SCALE;
+    this.g.fillStyle(0xffffff, 0.08).fillRect(
+      x + Math.min(...xs) * s, guideTop,
+      (Math.max(...xs) - Math.min(...xs) + 1) * s, waterY - guideTop
+    );
+    this.bricks.upright(kind, cells, x, y, s);
+    if (!treeMagic || vineGrowth <= 0) return;
     const outlines = cells.map(([cx, cy]) => square(x + cx * s, y + cy * s, s));
     drawVines(this.top, outlines, { magic: true, growth: vineGrowth, origin: centre(outlines.flat()), scale: DETAIL_SCALE });
   }
 }
 
 /** Centre of the piece in hand, where the wand's bolt strikes. */
-export function activeCentre({ cells, x, y }: Readonly<Active>): Point {
-  return centre(cells.map(([cx, cy]) => ({ x: x + (cx + 0.5) * G.cell, y: y + (cy + 0.5) * G.cell })));
+export function activeCentre(active: Readonly<Active>): Point {
+  return centre(cellCentres(active));
 }

@@ -3,24 +3,74 @@ import { GAME, PHYSICS } from '../config';
 import { hasSettled } from '../core/rules';
 import type { Piece } from '../core/rules';
 import { MatterWorld } from './MatterWorld';
+import type { PieceBody } from './PhysicsWorld';
 
 describe('MatterWorld landing stability', () => {
-  it('stops a settled square without repeated vertical movement', () => {
+  const C = GAME.cell, top = GAME.platformY;
+  const platformLeft = (GAME.boardWidth - GAME.platformCells * C) / 2;
+  const make = () => {
     const world = new MatterWorld();
-    world.addPlatform(GAME.boardWidth / 2, GAME.platformY + 8, GAME.platformCells * GAME.cell, 16);
+    world.addPlatform(GAME.boardWidth / 2, top + 8, GAME.platformCells * C, 16);
+    return world;
+  };
+  const run = (world: MatterWorld, steps: number) => { for (let i = 0; i < steps; i++) world.step(PHYSICS.step); };
+  const tilt = (piece: PieceBody) => {
+    const [a, b] = piece.outlines()[0];
+    return Math.abs(Math.atan2(b.y - a.y, b.x - a.x));
+  };
+  /** A horizontal I piece whose centre of mass is `beyond` px past the platform's left edge. */
+  const overhang = (world: MatterWorld, beyond: number) =>
+    world.addPiece([0, 1, 2, 3].map(i => ({ x: platformLeft - beyond + (i - 1.5) * C, y: top - C / 2 })), C);
+  const block = (x: number, bottom: number) =>
+    [[-0.5, -0.5], [0.5, -0.5], [-0.5, -1.5], [0.5, -1.5]].map(([dx, dy]) => ({ x: x + dx * C, y: bottom + dy * C }));
 
-    const piece = world.addPiece([{ x: GAME.boardWidth / 2, y: GAME.platformY - 8 }], GAME.cell);
-    for (let frame = 0; frame < 180; frame++) world.step(PHYSICS.step);
-
+  it('stops a settled square without repeated vertical movement', () => {
+    const world = make();
+    const piece = world.addPiece([{ x: GAME.boardWidth / 2, y: top - 8 }], C);
+    run(world, 180);
     const settledY = piece.y;
-    for (let frame = 0; frame < 120; frame++) world.step(PHYSICS.step);
-
-    piece.sleep();
+    run(world, 120);
 
     expect(Math.abs(piece.y - settledY)).toBeLessThan(0.25);
     expect(piece.speed()).toBeLessThan(PHYSICS.settleSpeed);
     expect(piece.spin()).toBeLessThan(PHYSICS.settleSpin);
-    expect(piece.isSleeping()).toBe(true);
+  });
+
+  it('keeps a mostly supported overhang standing and slowly tips a barely unbalanced one', () => {
+    const balanced = make(), unbalanced = make();
+    const stays = overhang(balanced, -2), tips = overhang(unbalanced, 1);
+    run(balanced, 600);
+    run(unbalanced, 600);
+
+    expect(tilt(stays)).toBeLessThan(0.01);
+    expect(tips.y).toBeGreaterThan(GAME.islandY);
+  });
+
+  it('tips a resting piece when weight is added to its overhanging end', () => {
+    const world = make();
+    const base = overhang(world, -6);
+    run(world, 180);
+    for (let level = 1; level <= 2; level++)
+      world.addPiece([{ x: platformLeft + 6 - 1.5 * C, y: top - C / 2 - level * C }], C);
+    run(world, 600);
+
+    expect(base.y).toBeGreaterThan(GAME.islandY);
+  });
+
+  it('keeps a slightly staggered tower standing for a minute', () => {
+    const world = make();
+    const tower = Array.from({ length: 8 }, (_, i) => {
+      const x = GAME.boardWidth / 2 + (i % 2 ? 4 : -4);
+      const piece = world.addPiece(block(x, top - 2 * C * i), C);
+      run(world, 90);
+      return { piece, x };
+    });
+    run(world, 3600);
+
+    for (const { piece, x } of tower) {
+      const centreX = piece.outlines().flat().reduce((sum, v) => sum + v.x, 0) / 16;
+      expect(Math.abs(centreX - x)).toBeLessThan(1.5);
+    }
   });
 
   it('does not mark an unstable timeout piece as landed', () => {

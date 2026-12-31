@@ -1,4 +1,4 @@
-import type { Active, Command, GameState, Kind } from '../game/types';
+import type { Active, Command, GameState, Impact, Kind, SpellLoadout } from '../game/types';
 
 /** Shared by the browser and the server: room rules and every message sent over the WebSocket. */
 export const WS_PATH = '/ws';
@@ -23,10 +23,12 @@ export interface RoomView {
   towers: TowerOwner[];
   /** Result of the last match: the winners' ids, empty when nobody won, null before any match ended. */
   winners: string[] | null;
+  /** The match is over but a lost tower is still turning to stone. */
+  petrifying: boolean;
 }
 
 /** Flags of a `PieceFrame`. */
-export const LANDED = 1, TREE_MAGIC = 2, VINES = 4;
+export const LANDED = 1, TREE_MAGIC = 2, VINES = 4, GIANT = 8, STONE = 16;
 
 /** A landed or falling piece, as its pose (see core/pose.ts). */
 export interface PieceFrame {
@@ -45,14 +47,16 @@ export interface TowerFrame {
   state: GameState;
   /** The owner was eliminated by leaving: the tower is frozen. */
   out: boolean;
-  height: number; lives: number; placed: number; time: number; hold: number; vines: number;
+  height: number; lives: number; placed: number; time: number; hold: number; vines: number; giants: number;
+  spells: SpellLoadout;
   next: Kind; nextHasVines: boolean;
   active: Active | null;
+  impact: Impact | null;
   pieces: PieceFrame[];
   /** [blockId a, blockId b, growth]. */
   bonds: [number, number, number][];
-  /** Running counts of steps that handled commands and of tree magic casts, so every client can replay the mage's effects. */
-  actions: number; casts: number;
+  /** Running counts of steps that handled commands and of this player's casts, so every client can replay the mage's effects. */
+  actions: number; casts: number; giantCasts: number;
 }
 
 export interface Frame { match: number; towers: TowerFrame[]; }

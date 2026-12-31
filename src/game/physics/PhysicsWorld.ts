@@ -11,8 +11,6 @@ export interface PieceBody {
   speed(): number;
   spin(): number;
   capFallSpeed(max: number): void;
-  sleep(): void;
-  isSleeping(): boolean;
   remove(): void;
 }
 

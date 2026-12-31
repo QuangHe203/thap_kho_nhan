@@ -15,7 +15,7 @@ const STATUS_LABEL: Record<PlayerStatus, string> = {
   NOT_READY: 'Not ready', READY: 'Ready', PLAYING: 'Playing', ELIMINATED: 'Eliminated', DISCONNECTED: 'Disconnected',
 };
 
-const CONTROLS = '<p>A / ← and D / →: move<br>W / ↑: rotate clockwise<br>Q: tree magic, the next 3 pieces bind to what they touch<br>Space: release</p>';
+const CONTROLS = '<p>A / ← and D / →: move<br>W / ↑: rotate clockwise<br>S / ↓: speed up falling<br>Space: hard drop<br>Q / E: cast the spell in that slot, shown above your mage; each works once<br>Tree magic: your next 3 pieces bind to what they touch<br>Giant spell: everyone\'s next 3 pieces double in size</p>';
 
 export function screen(view: ScreenView): Screen {
   const { status, room, me } = view;
@@ -30,6 +30,8 @@ export function screen(view: ScreenView): Screen {
     if (mine?.status !== 'PLAYING') return { style: 'banner', html: '<p>A match is in progress. You will play in the next one.</p>' };
     return { style: '', html: '' };
   }
+  // Leave the towers in view until the lost ones have turned to stone.
+  if (room.state === 'FINISHED' && room.petrifying) return { style: 'banner', html: `<p>${result(room)}</p>` };
   const heading = room.state === 'FINISHED' ? `<h2>${result(room)}</h2>` : '<h1>Tower Rush</h1>';
   const last = room.state === 'WAITING' && room.winners ? `<p class="last">Last match: ${result(room)}</p>` : '';
   return { style: 'dim', html: heading + last + lobby(room, mine, view.controlsOpen) };

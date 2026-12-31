@@ -50,11 +50,44 @@ const PALETTES: Record<Kind, BrickPalette> = {
   Z: { light: '#F47A82', dark: '#C9485B', bevel: '#FFA6AC', edge: '#A73749', panel: '#D95667', lip: '#963144', tones: ['#E85D6E', '#F47A84', '#C9455A', '#DE5968', '#F58F96'] },
 };
 
+/** Every colour and line width (in cells) that differs between a coloured brick and a stone one. */
+interface BrickLook {
+  rim: string;
+  /** Gradient across the frame, from top-left to bottom-right. */
+  body: readonly string[];
+  bevel: string; edge: string; panel: string;
+  tones: readonly string[];
+  sheen: string; sheenWidth: number;
+  mortar: string; mortarWidth: number;
+  lipShade: string; lipLight: string; lip: string; lipWidth: number;
+  crackLight: string; crackLightWidth: number;
+  crack: string; crackWidth: number; notch: number;
+  stone: boolean;
+}
+
+const colourLook = (p: BrickPalette): BrickLook => ({
+  rim: '#14233F', body: [p.light, p.dark], bevel: p.bevel, edge: p.edge, panel: p.panel, tones: p.tones,
+  sheen: 'rgba(255,224,120,.55)', sheenWidth: 0.014, mortar: 'rgba(166,103,14,.45)', mortarWidth: 0.012,
+  lipShade: 'rgba(140,82,8,.75)', lipLight: p.bevel, lip: p.lip, lipWidth: 0.018,
+  crackLight: p.bevel, crackLightWidth: 0.028, crack: '#14233F', crackWidth: 0.032, notch: 0.035, stone: false,
+});
+
+/** From SRS/stone_block_sample.js. */
+const STONE: BrickLook = {
+  rim: '#2E2B26', body: ['#9E9B93', '#87837B', '#706C64'], bevel: '#C4C0B6', edge: '#4E4B44', panel: '#7E7A72',
+  tones: ['#9B978E', '#8B8579', '#A6A197', '#7D786E', '#908B81'],
+  sheen: 'rgba(218,214,204,.45)', sheenWidth: 0.015, mortar: 'rgba(56,52,46,.6)', mortarWidth: 0.014,
+  lipShade: 'rgba(48,44,38,.82)', lipLight: '#B8B4AA', lip: '#3F3C36', lipWidth: 0.02,
+  crackLight: '#C9C5BB', crackLightWidth: 0.026, crack: '#23201C', crackWidth: 0.034, notch: 0.04, stone: true,
+};
+/** Grain differs from shape to shape, as in the sample. */
+const STONE_SEEDS: Record<Kind, number> = { O: 11, I: 48, T: 85, L: 122, J: 159, S: 196, Z: 233 };
+
 /** Canvas texture of a piece in the orientation given by its cells (top-left corners, any offset). */
-export function brickTexture(scene: Phaser.Scene, kind: Kind, cells: readonly Cell[], ficus = false): BrickTexture {
+export function brickTexture(scene: Phaser.Scene, kind: Kind, cells: readonly Cell[], stone = false): BrickTexture {
   const minX = Math.min(...cells.map(c => c[0])), minY = Math.min(...cells.map(c => c[1]));
   const norm = cells.map(([x, y]) => [x - minX, y - minY] as Pt);
-  const key = `brick-${ficus ? 'ficus-' : ''}${kind}-${norm.map(p => p.join(',')).sort().join(';')}`;
+  const key = `brick-${stone ? 'stone-' : ''}${kind}-${norm.map(p => p.join(',')).sort().join(';')}`;
   const known = cache.get(key);
   if (known && scene.textures.exists(key)) return { ...known, minX, minY };
 
@@ -62,7 +95,7 @@ export function brickTexture(scene: Phaser.Scene, kind: Kind, cells: readonly Ce
   const width = grid[0].length * BRICK_RES + PAD * 2, height = grid.length * BRICK_RES + PAD * 2;
   if (!scene.textures.exists(key)) {
     const tex = scene.textures.createCanvas(key, width, height)!;
-    paint(tex.getContext(), grid, crack, BRICK_RES, PAD, PALETTES[kind]);
+    paint(tex.getContext(), grid, crack, BRICK_RES, PAD, stone ? STONE : colourLook(PALETTES[kind]), stone ? STONE_SEEDS[kind] : 7);
     tex.refresh();
   }
   const info = { key, minX, minY, width, height, pad: PAD };
@@ -138,11 +171,10 @@ function outline(grid: Grid, S: number, pad: number, inset: number, radius: numb
   return path;
 }
 
-function paint(ctx: CanvasRenderingContext2D, grid: Grid, crack: Pt[], S: number, pad: number, palette: BrickPalette) {
+function paint(ctx: CanvasRenderingContext2D, grid: Grid, crack: Pt[], S: number, pad: number, look: BrickLook, seed: number) {
   const W = grid[0].length * S, H = grid.length * S;
   const rim = outline(grid, S, pad, 0, S * 0.14);
   const panel = outline(grid, S, pad, S * 0.17, S * 0.09);
-  let seed = 7;
   const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
   ctx.lineJoin = ctx.lineCap = 'round';
 
@@ -163,24 +195,23 @@ function paint(ctx: CanvasRenderingContext2D, grid: Grid, crack: Pt[], S: number
     ctx.restore();
   };
 
-  // 1. Dark navy rim
-  stroke(rim, '#14233F', S * 0.13);
+  // 1. Dark rim
+  stroke(rim, look.rim, S * 0.13);
 
-  // 2. Bevelled colour frame
+  // 2. Bevelled frame
   const body = ctx.createLinearGradient(pad, pad, pad + W, pad + H);
-  body.addColorStop(0, palette.light);
-  body.addColorStop(1, palette.dark);
+  look.body.forEach((color, i) => body.addColorStop(i / (look.body.length - 1), color));
   ctx.fillStyle = body;
   ctx.fill(rim);
-  band(rim, S * 0.045, S * 0.045, palette.bevel);
-  band(rim, -S * 0.045, -S * 0.045, palette.edge);
+  band(rim, S * 0.045, S * 0.045, look.bevel);
+  band(rim, -S * 0.045, -S * 0.045, look.edge);
 
   // 3. Staggered bricks inside
   ctx.save();
   ctx.clip(panel);
-  ctx.fillStyle = palette.panel;
+  ctx.fillStyle = look.panel;
   ctx.fillRect(pad, pad, W, H);
-  const tones = palette.tones;
+  const tones = look.tones;
   const bh = S * 0.34;
   for (let y = pad; y < pad + H; y += bh) {
     let x = pad - rnd() * S * 0.4;
@@ -190,28 +221,35 @@ function paint(ctx: CanvasRenderingContext2D, grid: Grid, crack: Pt[], S: number
       brick.roundRect(x, y, bw, bh, S * 0.025);
       ctx.fillStyle = tones[Math.floor(rnd() * tones.length)];
       ctx.fill(brick);
-      band(brick, S * 0.014, S * 0.014, 'rgba(255,224,120,.55)');
-      stroke(brick, 'rgba(166,103,14,.45)', S * 0.012);
+      band(brick, S * look.sheenWidth, S * look.sheenWidth, look.sheen);
+      stroke(brick, look.mortar, S * look.mortarWidth);
       x += bw;
     }
   }
-  // A few small scratches
-  ctx.strokeStyle = 'rgba(150,90,12,.5)';
-  ctx.lineWidth = S * 0.012;
-  for (let i = 0; i < 14; i++) {
-    const x = pad + rnd() * W, y = pad + rnd() * H;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + S * 0.04, y + S * 0.015);
-    ctx.lineTo(x + S * 0.055, y + S * 0.055);
-    ctx.stroke();
-  }
+  if (look.stone) weather(ctx, S, pad, W, H, rnd);
+  else scratch(ctx, S, pad, W, H, rnd);
   ctx.restore();
 
+  if (look.stone) {
+    // Short cracks on the frame
+    ctx.save();
+    ctx.clip(rim);
+    ctx.strokeStyle = 'rgba(46,43,38,.75)';
+    ctx.lineWidth = S * 0.014;
+    for (let i = 0; i < 10; i++) {
+      const x = pad + rnd() * W, y = pad + rnd() * H;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (rnd() - 0.5) * S * 0.12, y + (rnd() - 0.5) * S * 0.12);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // 4. Recessed lip around the panel
-  band(panel, S * 0.035, S * 0.04, 'rgba(140,82,8,.75)');
-  band(panel, -S * 0.02, -S * 0.02, palette.bevel);
-  stroke(panel, palette.lip, S * 0.018);
+  band(panel, S * 0.035, S * 0.04, look.lipShade);
+  band(panel, -S * 0.02, -S * 0.02, look.lipLight);
+  stroke(panel, look.lip, S * look.lipWidth);
 
   if (crack.length < 2) return;
 
@@ -235,9 +273,9 @@ function paint(ctx: CanvasRenderingContext2D, grid: Grid, crack: Pt[], S: number
   ctx.save();
   ctx.clip(rim);
   ctx.translate(S * 0.022, S * 0.012);
-  stroke(line, palette.bevel, S * 0.028);
+  stroke(line, look.crackLight, S * look.crackLightWidth);
   ctx.restore();
-  stroke(line, '#14233F', S * 0.032);
+  stroke(line, look.crack, S * look.crackWidth);
 
   // 6. Chipped notches at both ends of the crack
   ctx.globalCompositeOperation = 'destination-out';
@@ -248,11 +286,63 @@ function paint(ctx: CanvasRenderingContext2D, grid: Grid, crack: Pt[], S: number
       const ox = x - ux * S * 0.09, oy = y - uy * S * 0.09;
       ctx.beginPath();
       ctx.moveTo(x - ux * S * 0.02, y - uy * S * 0.02);
-      ctx.lineTo(ox - uy * S * 0.035, oy + ux * S * 0.035);
-      ctx.lineTo(ox + uy * S * 0.035, oy - ux * S * 0.035);
+      ctx.lineTo(ox - uy * S * look.notch, oy + ux * S * look.notch);
+      ctx.lineTo(ox + uy * S * look.notch, oy - ux * S * look.notch);
       ctx.fill();
     });
   ctx.globalCompositeOperation = 'source-over';
+}
+
+/** A few small scratches on a coloured brick. */
+function scratch(ctx: CanvasRenderingContext2D, S: number, pad: number, W: number, H: number, rnd: () => number) {
+  ctx.strokeStyle = 'rgba(150,90,12,.5)';
+  ctx.lineWidth = S * 0.012;
+  for (let i = 0; i < 14; i++) {
+    const x = pad + rnd() * W, y = pad + rnd() * H;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + S * 0.04, y + S * 0.015);
+    ctx.lineTo(x + S * 0.055, y + S * 0.055);
+    ctx.stroke();
+  }
+}
+
+/** Grain, pits, moss and branching cracks of a stone surface. */
+function weather(ctx: CanvasRenderingContext2D, S: number, pad: number, W: number, H: number, rnd: () => number) {
+  const dot = (x: number, y: number, r: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  for (let i = 0; i < 65; i++) {
+    const x = pad + rnd() * W, y = pad + rnd() * H, r = S * (0.008 + rnd() * 0.018);
+    dot(x, y, r, rnd() > 0.35 ? 'rgba(52,48,42,.38)' : 'rgba(220,216,206,.32)');
+  }
+
+  const moss = ['#6F7D47', '#879355', '#525E34'];
+  ctx.globalAlpha = 0.72;
+  for (let i = 0; i < 4; i++) {
+    const mx = pad + rnd() * W, my = pad + rnd() * H;
+    for (let j = 0; j < 7; j++) {
+      const color = moss[Math.floor(rnd() * moss.length)];
+      dot(mx + (rnd() - 0.5) * S * 0.16, my + (rnd() - 0.5) * S * 0.12, S * (0.012 + rnd() * 0.018), color);
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.strokeStyle = 'rgba(42,38,34,.68)';
+  ctx.lineWidth = S * 0.013;
+  for (let i = 0; i < 16; i++) {
+    const x = pad + rnd() * W, y = pad + rnd() * H, angle = rnd() * Math.PI * 2;
+    const first = S * (0.04 + rnd() * 0.05), second = S * (0.03 + rnd() * 0.05);
+    const x1 = x + Math.cos(angle) * first, y1 = y + Math.sin(angle) * first;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x1, y1);
+    ctx.lineTo(x1 + Math.cos(angle + (rnd() - 0.5) * 1.4) * second, y1 + Math.sin(angle + (rnd() - 0.5) * 1.4) * second);
+    ctx.stroke();
+  }
 }
 
 /** Draws pieces as pooled images, reused every frame. */
@@ -271,15 +361,15 @@ export class BrickLayer {
   end() { for (let i = this.used; i < this.pool.length; i++) this.pool[i].setVisible(false); }
 
   /** Upright piece whose cells' top-left corners are at x + cx * size, y + cy * size. */
-  upright(kind: Kind, cells: readonly Cell[], x: number, y: number, size: number, ficus = false) {
-    const t = brickTexture(this.scene, kind, cells, ficus), k = size / BRICK_RES;
+  upright(kind: Kind, cells: readonly Cell[], x: number, y: number, size: number) {
+    const t = brickTexture(this.scene, kind, cells), k = size / BRICK_RES;
     this.image(t.key).setOrigin(0, 0).setRotation(0).setScale(k)
       .setPosition(x + t.minX * size - t.pad * k, y + t.minY * size - t.pad * k);
   }
 
   /** Piece turned by `angle`, with the centre of `anchor` (one of its cells) at (x, y). */
-  rotated(kind: Kind, cells: readonly Cell[], anchor: Cell, x: number, y: number, angle: number, size: number, ficus = false) {
-    const t = brickTexture(this.scene, kind, cells, ficus);
+  rotated(kind: Kind, cells: readonly Cell[], anchor: Cell, x: number, y: number, angle: number, size: number, stone = false) {
+    const t = brickTexture(this.scene, kind, cells, stone);
     const ox = t.pad + (anchor[0] - t.minX + 0.5) * BRICK_RES, oy = t.pad + (anchor[1] - t.minY + 0.5) * BRICK_RES;
     this.image(t.key).setOrigin(ox / t.width, oy / t.height).setRotation(angle).setScale(size / BRICK_RES).setPosition(x, y);
   }

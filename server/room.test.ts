@@ -7,11 +7,18 @@ import type { MatchTower } from './tower';
 class FakeTower implements MatchTower {
   state: GameState = 'PLAYING';
   frozen = false;
+  height = 0;
+  /** Steps left until the tower is all stone. */
+  stoneSteps = 0;
   constructor(readonly playerId: string, readonly name: string) {}
   get live() { return !this.frozen && this.state === 'PLAYING'; }
+  get forfeited() { return this.frozen; }
+  get petrifying() { return this.stoneSteps > 0; }
   freeze() { this.frozen = true; }
+  spellsCleared = false;
+  clearSpells() { this.spellsCleared = true; }
   input() {}
-  step() {}
+  step() { if (this.stoneSteps > 0) this.stoneSteps--; }
   frame() { return { playerId: this.playerId } as TowerFrame; }
 }
 
@@ -92,22 +99,67 @@ describe('Room', () => {
     expect(towers).toHaveLength(1);
   });
 
-  it('eliminates a player who drops mid-match and ends with no winner once nobody is left', () => {
+  it('eliminates a player who drops mid-match, whose tower then cannot win', () => {
     const { room, towers, advance } = setup();
     const a = room.join()!, b = room.join()!;
     room.setReady(a.playerId, true);
     room.setReady(b.playerId, true);
+    towers[0].height = 9;
     room.disconnect(a.playerId);
     expect(status(room, a.playerId)).toBe('ELIMINATED');
     expect(towers[0].frozen).toBe(true);
     advance(1);
-    expect(room.state).toBe('PLAYING');
-    towers[1].state = 'GAME_OVER';
-    advance(1);
     expect(room.state).toBe('FINISHED');
-    expect(room.view().winners).toEqual([]);
+    expect(room.view().winners).toEqual([b.playerId]);
     expect(status(room, a.playerId)).toBe('DISCONNECTED');
     expect(status(room, b.playerId)).toBe('NOT_READY');
+  });
+
+  const match = (players: number) => {
+    const context = setup();
+    const ids = Array.from({ length: players }, () => context.room.join()!.playerId);
+    for (const id of ids) context.room.setReady(id, true);
+    return { ...context, ids };
+  };
+
+  it('has the last builder win only by overtaking the tallest lost tower', () => {
+    const { room, towers, advance, ids } = match(3);
+    Object.assign(towers[0], { height: 8, state: 'GAME_OVER' });
+    Object.assign(towers[1], { height: 5, state: 'GAME_OVER' });
+    towers[2].height = 8.1;
+    advance(1);
+    expect(room.state).toBe('PLAYING');
+    towers[2].height = 9;
+    advance(1);
+    expect(room.view().winners).toEqual([ids[2]]);
+  });
+
+  it('gives the match to the tallest towers, tied ones together, once nobody is building', () => {
+    const { room, towers, advance, ids } = match(3);
+    Object.assign(towers[0], { height: 8, state: 'GAME_OVER' });
+    Object.assign(towers[1], { height: 8.1, state: 'GAME_OVER' });
+    Object.assign(towers[2], { height: 3, state: 'GAME_OVER' });
+    advance(1);
+    expect(room.view().winners).toEqual([ids[0], ids[1]]);
+  });
+
+  it('names no winner when a lone player runs out of lives', () => {
+    const { room, towers, advance } = match(1);
+    Object.assign(towers[0], { height: 8, state: 'GAME_OVER' });
+    advance(1);
+    expect(room.view().winners).toEqual([]);
+  });
+
+  it('holds the result back until a lost tower is all stone', () => {
+    const { room, towers, advance } = match(1);
+    Object.assign(towers[0], { state: 'GAME_OVER', stoneSteps: 3 });
+    advance(1);
+    expect(room.view()).toMatchObject({ state: 'FINISHED', petrifying: true });
+    advance(RESULT_MS);
+    advance(RESULT_MS);
+    expect(room.view()).toMatchObject({ state: 'FINISHED', petrifying: false });
+    advance(RESULT_MS);
+    expect(room.state).toBe('WAITING');
   });
 
   it('ends when a tower wins, resets everyone to not ready and goes back to waiting', () => {
@@ -120,6 +172,8 @@ describe('Room', () => {
     expect(room.state).toBe('FINISHED');
     expect(room.view().winners).toEqual([b.playerId]);
     expect(room.view().players.map(p => p.status)).toEqual(['NOT_READY', 'NOT_READY']);
+    // The loser was still building: the end of the match takes their spells too.
+    expect(towers.map(t => t.spellsCleared)).toEqual([true, true]);
     expect(room.frame()).not.toBeNull();
     advance(RESULT_MS);
     expect(room.state).toBe('WAITING');

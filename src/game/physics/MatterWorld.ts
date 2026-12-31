@@ -2,7 +2,7 @@ import Matter from 'matter-js';
 import { PHYSICS as P } from '../config';
 import type { Point } from '../types';
 import type { PhysicsWorld, PieceBody } from './PhysicsWorld';
-const { Engine, Bodies, Body, Composite, Sleeping } = Matter;
+const { Engine, Bodies, Body, Composite } = Matter;
 
 const MATERIAL = { friction: P.friction, frictionStatic: P.frictionStatic, restitution: P.restitution, density: P.density, slop: P.slop };
 
@@ -20,8 +20,6 @@ class MatterPiece implements PieceBody {
   outlines(): Point[][] { return this.parts.map(part => part.vertices); }
   speed() { return Body.getSpeed(this.group.body); }
   spin() { return Body.getAngularSpeed(this.group.body); }
-  sleep() { Sleeping.set(this.group.body, true); }
-  isSleeping() { return this.group.body.isSleeping; }
   capFallSpeed(max: number) {
     const body = this.group.body, v = Body.getVelocity(body);
     if (v.y > max) Body.setVelocity(body, { x: v.x, y: max });
@@ -37,10 +35,10 @@ class MatterPiece implements PieceBody {
 
 /** The only module that knows about Matter.js. */
 export class MatterWorld implements PhysicsWorld {
+  // No sleeping: Matter freezes slowly tipping bodies in mid-air and does not wake them under new weight.
   private engine = Engine.create({
     positionIterations: P.positionIterations,
     velocityIterations: P.velocityIterations,
-    enableSleeping: true,
   });
   private owners = new Map<Matter.Body, MatterPiece>();
   private groups = 0;
@@ -61,7 +59,9 @@ export class MatterWorld implements PhysicsWorld {
     return piece;
   }
 
-  step(ms: number) { Engine.update(this.engine, ms); }
+  step(ms: number) {
+    for (let i = 0; i < P.substeps; i++) Engine.update(this.engine, ms / P.substeps);
+  }
 
   contacts(): [PieceBody, PieceBody][] {
     const found: [PieceBody, PieceBody][] = [];
@@ -129,7 +129,6 @@ export class MatterWorld implements PhysicsWorld {
       parts: [...parts],
       ...MATERIAL,
       frictionAir: P.frictionAir,
-      sleepThreshold: P.sleepThreshold,
     });
     Body.setInertia(body, compoundInertia(body));
     Composite.add(this.engine.world, body);

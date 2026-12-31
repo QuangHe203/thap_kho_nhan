@@ -20,6 +20,12 @@ const FLASH_MS = 350;
 /** The bolt reaches the piece in TREE_MAGIC.boltTime, then lingers and fades. */
 const BOLT_MS = T.boltTime * 1000 + 260;
 const BOLT_JITTER_MS = 30;
+/** The giant spell's beam: shoots up, holds, then fades away. */
+const BEAM_MS = 800;
+const BEAM_RISE_MS = 90;
+const BEAM_FADE_MS = 350;
+/** World y above the top of the screen, where the beam ends. */
+const SKY_Y = G.platformY - G.platformScreenY / BOARD_SCALE - 40;
 const TOWER_FOLLOW_START = 5;
 const TOWER_FOLLOW_DISTANCE = 0.65;
 /** Hover bob: about 1cm (37.5px) from top to bottom on a 720px screen. */
@@ -36,6 +42,7 @@ export class WizardRenderer {
   private boltForks: Point[][] = [];
   private boltFlicker = 1;
   private boltJitter = 0;
+  private beamLeft = 0;
   private towerY = HOME.y;
   private baseY = HOME.y;
 
@@ -51,6 +58,16 @@ export class WizardRenderer {
     board.add(this.magic);
   }
 
+  /** Just under the middle of the cloud. */
+  get feet(): Point {
+    return { x: this.root.x + 5 * SCALE, y: this.root.y + 170 * SCALE };
+  }
+
+  /** Just over the mage's head. */
+  get head(): Point {
+    return { x: this.root.x, y: this.root.y - 165 * SCALE };
+  }
+
   /** Lights the wand tip in response to a player action. */
   cast() {
     this.flashLeft = FLASH_MS;
@@ -60,6 +77,13 @@ export class WizardRenderer {
   castTreeMagic() {
     this.boltLeft = BOLT_MS;
     this.boltJitter = 0;
+  }
+
+  /** Giant spell: a wide white beam straight up. It affects every tower, so every client's camera shakes. */
+  castGiantSpell() {
+    this.cast();
+    this.beamLeft = BEAM_MS;
+    this.scene.cameras.main.shake(90, 0.0025);
   }
 
   /** Follows the tower top while the camera stays fixed. */
@@ -78,13 +102,34 @@ export class WizardRenderer {
       HOME.x + Math.sin(t * 0.7) * 2,
       this.baseY + Math.sin(t * 1.6) * BOB_AMPLITUDE
     );
+    // Leans back while the giant spell's beam is out.
+    this.root.setRotation(-0.2 * Math.min(1, this.beamLeft / BEAM_FADE_MS));
     this.flashLeft = Math.max(0, this.flashLeft - delta);
+    const cos = Math.cos(this.root.rotation), sin = Math.sin(this.root.rotation);
     const tip: Point = {
-      x: this.root.x + WAND_TIP.x * SCALE,
-      y: this.root.y + WAND_TIP.y * SCALE
+      x: this.root.x + (WAND_TIP.x * cos - WAND_TIP.y * sin) * SCALE,
+      y: this.root.y + (WAND_TIP.x * sin + WAND_TIP.y * cos) * SCALE
     };
     this.drawFlash(tip, this.flashLeft / FLASH_MS);
     this.updateBolt(tip, target, delta);
+    this.updateBeam(tip, delta);
+  }
+
+  private updateBeam(tip: Point, delta: number) {
+    this.beamLeft = Math.max(0, this.beamLeft - delta);
+    if (this.beamLeft <= 0) return;
+    const elapsed = BEAM_MS - this.beamLeft;
+    const fade = Math.min(1, this.beamLeft / BEAM_FADE_MS);
+    const length = Math.max(60, tip.y - SKY_Y) * Math.min(1, elapsed / BEAM_RISE_MS);
+    const pulse = 1 + Math.sin(elapsed / 25) * 0.08;
+    const g = this.magic;
+    for (const [width, color, alpha] of [[38, 0xdfeeff, 0.2], [24, 0xffffff, 0.45], [13, 0xffffff, 1]]) {
+      const w = width * pulse * (0.4 + 0.6 * fade);
+      g.fillStyle(color, alpha * fade).fillRect(tip.x - w / 2, tip.y - length, w, length);
+    }
+    g.fillStyle(0xffffff, 0.4 * fade).fillCircle(tip.x, tip.y, 20 * pulse);
+    g.fillStyle(0xffffff, fade).fillCircle(tip.x, tip.y, 9);
+    sparkle(g, tip.x, tip.y, 6 + 3 * fade, fade);
   }
 
   private updateBolt(tip: Point, target: Point | null, delta: number) {

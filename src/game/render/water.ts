@@ -58,12 +58,8 @@ void main() {
 }`;
 
 interface WaveState { surfaceY: number; scale: number; k1: number; p1: number; k2: number; p2: number; bob: number; }
-interface ShaderUniforms {
-  uSurface: { value: number };
-  uWave: { value: { x: number; y: number; z: number; w: number } };
-  uAmp: { value: { x: number; y: number; z: number; w: number } };
-  uRim: { value: number };
-}
+interface ScalarUniform { value: number; }
+interface VectorUniform { value: { x: number; y: number; z: number; w: number }; }
 
 /** Stylised animated sea in front of the scene, fixed to the camera. */
 export class WaterRenderer {
@@ -128,7 +124,12 @@ class ShaderWater {
   }
 
   draw(s: WaveState) {
-    const u = this.shader.uniforms as ShaderUniforms;
+    const u = this.shader.uniforms as {
+      uSurface: ScalarUniform;
+      uWave: VectorUniform;
+      uAmp: VectorUniform;
+      uRim: ScalarUniform;
+    };
     u.uSurface.value = s.surfaceY - this.top;
     Object.assign(u.uWave.value, { x: s.k1, y: s.p1, z: s.k2, w: s.p2 });
     Object.assign(u.uAmp.value, {

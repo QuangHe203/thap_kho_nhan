@@ -9,6 +9,8 @@ export interface SimulationContext {
   execute(command: Command): void;
   /** Runs one step of play; returns the outcome once the game is decided. */
   advance(dt: number): Outcome | null;
+  /** Runs one step of a lost tower turning to stone. */
+  petrify(dt: number): void;
   transition(next: SimulationState): void;
 }
 
@@ -35,9 +37,9 @@ export class Ready extends IdleState {
     context.transition(new Playing());
     context.spawn();
   }
-  /** Tree magic may be cast before the first piece appears. */
+  /** Spells may be cast before the first piece appears. */
   dispatch(context: SimulationContext, command: Command) {
-    if (command === 'CAST_TREE_MAGIC') context.execute(command);
+    if (command === 'CAST_SLOT_Q' || command === 'CAST_SLOT_E') context.execute(command);
   }
 }
 
@@ -58,4 +60,7 @@ export class Paused extends IdleState {
 
 export class Ended extends IdleState {
   constructor(readonly name: Outcome) { super(); }
+  step(context: SimulationContext, dt: number) {
+    if (this.name === 'GAME_OVER') context.petrify(dt);
+  }
 }
