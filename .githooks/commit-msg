@@ -1,0 +1,56 @@
+#!/bin/sh
+set -eu
+
+MSG_FILE="${1:-}"
+if [ -z "$MSG_FILE" ] || [ ! -f "$MSG_FILE" ]; then
+  exit 0
+fi
+
+# Take the first non-empty, non-comment line (strip Windows CR).
+HEADER=$(tr -d '\r' < "$MSG_FILE" | LC_ALL=C grep -v '^[[:space:]]*#' | LC_ALL=C grep -m1 '[^[:space:]]' || true)
+
+if [ -z "$HEADER" ]; then
+  exit 0
+fi
+
+# Skip Git auto-generated messages.
+case "$HEADER" in
+  "Merge "*|'Revert "'*|"fixup! "*|"squash! "*)
+    exit 0
+    ;;
+esac
+
+PATTERN='^(feat|fix|bugfix|refactor|perf|test|docs|style|chore|ci|build|revert)(\([a-z0-9]+(-[a-z0-9]+)*\))?!?: [a-z0-9].*$'
+
+if [ "${#HEADER}" -gt 100 ]; then
+  printf '\nERROR: Commit header is too long (%s > 100 characters).\n' "${#HEADER}" >&2
+  printf 'Header: %s\n' "$HEADER" >&2
+  printf 'See CONTRIBUTING.md for commit message conventions.\n\n' >&2
+  exit 1
+fi
+
+case "$HEADER" in
+  *.)
+    printf '\nERROR: Commit header must not end with a period (.).\n' >&2
+    printf 'Header: %s\n' "$HEADER" >&2
+    printf 'See CONTRIBUTING.md for commit message conventions.\n\n' >&2
+    exit 1
+    ;;
+esac
+
+if ! printf '%s\n' "$HEADER" | LC_ALL=C grep -Eq "$PATTERN"; then
+  printf '\nERROR: Invalid commit message format!\n' >&2
+  printf 'Current: %s\n\n' "$HEADER" >&2
+  printf 'Expected: <type>(<scope>): <subject>   (scope is optional)\n' >&2
+  printf 'Valid types: feat, fix, bugfix, refactor, perf, test, docs, style, chore, ci, build, revert\n' >&2
+  printf 'Rules:\n' >&2
+  printf '  - type and scope must be lowercase (kebab-case for scope)\n' >&2
+  printf '  - subject must start with a lowercase letter or digit\n' >&2
+  printf '  - no trailing period, max 100 characters\n' >&2
+  printf 'Examples:\n' >&2
+  printf '  feat(ui): restore favicon link in index.html\n' >&2
+  printf '  fix(server): serve webp assets with correct content type\n' >&2
+  printf '  docs: add branch and commit naming conventions\n' >&2
+  printf '\nSee CONTRIBUTING.md for details.\n\n' >&2
+  exit 1
+fi
