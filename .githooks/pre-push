@@ -1,0 +1,26 @@
+#!/bin/sh
+set -eu
+
+BRANCH=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)
+
+# Allow detached HEAD and long-lived branches.
+case "$BRANCH" in
+  ""|"main"|"develop")
+    exit 0
+    ;;
+esac
+
+PATTERN='^(feature|fix|bugfix|hotfix|refactor|docs|test|chore|ci|build)/[a-z0-9]+(-[a-z0-9]+)*$'
+
+if ! printf '%s\n' "$BRANCH" | LC_ALL=C grep -Eq "$PATTERN"; then
+  printf '\nERROR: Invalid branch name!\n' >&2
+  printf 'Current branch: %s\n\n' "$BRANCH" >&2
+  printf 'Expected: <type>/<short-description>   (lowercase kebab-case)\n' >&2
+  printf 'Valid types: feature, fix, bugfix, hotfix, refactor, docs, test, chore, ci, build\n' >&2
+  printf 'Examples:\n' >&2
+  printf '  feature/game-lobby\n' >&2
+  printf '  fix/favicon-mime-type\n' >&2
+  printf '  docs/git-conventions\n' >&2
+  printf '\nNote: use "feature/" for branches (not "feat/"). See CONTRIBUTING.md for details.\n\n' >&2
+  exit 1
+fi
