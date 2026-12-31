@@ -20,9 +20,17 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
-          if git rev-parse -q --verify "refs/tags/$PR_TITLE" >/dev/null; then
-            echo "Hợp lệ: Tiêu đề PR '$PR_TITLE' khớp với tag đang tồn tại."
+          PR_TITLE_LOWER=$(printf '%s' "$PR_TITLE" | tr '[:upper:]' '[:lower:]')
+          if [[ "$PR_TITLE_LOWER" =~ ^release/([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            TAG_NAME="v${BASH_REMATCH[1]}"
           else
-            echo "Lỗi: Tiêu đề PR '$PR_TITLE' phải trùng khớp chính xác với 1 tag (ví dụ: v1.0.1)."
+            echo "Lỗi: Tiêu đề PR phải theo dạng release/X.Y.Z (ví dụ: release/1.0.1)."
+            exit 1
+          fi
+
+          if git rev-parse -q --verify "refs/tags/$TAG_NAME" >/dev/null; then
+            echo "Hợp lệ: Tiêu đề PR '$PR_TITLE' khớp với tag '$TAG_NAME'."
+          else
+            echo "Lỗi: Không tồn tại tag '$TAG_NAME' cho tiêu đề PR '$PR_TITLE'."
             exit 1
           fi
