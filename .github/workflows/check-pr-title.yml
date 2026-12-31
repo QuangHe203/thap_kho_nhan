@@ -1,0 +1,28 @@
+name: Check PR Title for Main
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, edited, synchronize, reopened]
+
+jobs:
+  validate-tag-title:
+    name: check-release-tag
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate PR title matches an existing tag
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$PR_TITLE" >/dev/null; then
+            echo "Hợp lệ: Tiêu đề PR '$PR_TITLE' khớp với tag đang tồn tại."
+          else
+            echo "Lỗi: Tiêu đề PR '$PR_TITLE' phải trùng khớp chính xác với 1 tag (ví dụ: v1.0.1)."
+            exit 1
+          fi
