@@ -1,4 +1,4 @@
-name: Build
+name: Gate Check Test
 
 on:
   pull_request:
@@ -7,8 +7,8 @@ on:
       - develop
 
 jobs:
-  build:
-    name: build
+  gate-check-test:
+    name: gate-check-test
     runs-on: ubuntu-latest
 
     steps:
@@ -24,5 +24,5 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build
-        run: npm run build
+      - name: Test
+        run: npm run test
