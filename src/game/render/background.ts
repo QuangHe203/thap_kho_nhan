@@ -1,12 +1,18 @@
 import Phaser from 'phaser';
 import { GAME as G } from '../config';
-import backgroundUrl from '../../public/background/background1.png';
 import { cancelZoom } from './camera';
 import { DriftingClouds } from './clouds';
 import { SeaRipples } from './ripples';
 import { SURFACE } from './water';
 
-export const BACKGROUND_KEY = 'background1';
+const publicImage = (path: string) => `${import.meta.env.BASE_URL}images/${path}`;
+
+export const BACKGROUND_ASSETS = {
+  daySea: publicImage('backgrounds/day-sea.png'),
+  darkGraveyard: publicImage('backgrounds/dark-graveyard.png'),
+} as const;
+
+export const BACKGROUND_KEY = 'day-sea';
 /** Colour of the image's top edge, shown above it when the camera climbs. */
 export const BACKGROUND_COLOR = 0x3065da;
 /** Row of the horizon in the 1536x1024 source image. */
@@ -19,7 +25,7 @@ const CLOUD_COUNT = 5;
 const CLOUD_TOP = 40;
 const CLOUD_BOTTOM = HORIZON_Y - 40;
 
-export const loadBackground = (scene: Phaser.Scene) => scene.load.image(BACKGROUND_KEY, backgroundUrl);
+export const loadBackground = (scene: Phaser.Scene) => scene.load.image(BACKGROUND_KEY, BACKGROUND_ASSETS.daySea);
 
 /** Painted backdrop fixed to the screen; it keeps its size while the camera zooms out. */
 export class BackgroundRenderer {

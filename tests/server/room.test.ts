@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { GameState } from '../src/game/types';
-import { RESULT_MS, SLOT_TIMEOUT_MS, type TowerFrame } from '../src/net/protocol';
-import { Room } from './room';
-import type { MatchTower } from './tower';
+import type { GameState } from '../../src/game/types';
+import { RESULT_MS, SLOT_TIMEOUT_MS, type TowerFrame } from '../../src/net/protocol';
+import { Room } from '../../server/room';
+import type { MatchTower } from '../../server/tower';
 
 class FakeTower implements MatchTower {
   state: GameState = 'PLAYING';

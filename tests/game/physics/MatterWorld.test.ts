@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { GAME, PHYSICS } from '../config';
-import { hasSettled } from '../core/rules';
-import type { Piece } from '../core/rules';
-import { MatterWorld } from './MatterWorld';
-import type { PieceBody } from './PhysicsWorld';
+import { GAME, PHYSICS } from '../../../src/game/config';
+import { hasSettled } from '../../../src/game/core/rules';
+import type { Piece } from '../../../src/game/core/rules';
+import { MatterWorld } from '../../../src/game/physics/MatterWorld';
+import type { PieceBody } from '../../../src/game/physics/PhysicsWorld';
 
 describe('MatterWorld landing stability', () => {
   const C = GAME.cell, top = GAME.platformY;

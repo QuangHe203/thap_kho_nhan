@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { GAME as G } from '../config';
-import { MatterWorld } from '../physics/MatterWorld';
-import { activeOutlines, rectOutline, sweepDown } from './collision';
-import { pose } from './pose';
-import { SevenBag, seededRandom } from './randomizer';
-import type { Piece } from './rules';
-import { Simulation } from './simulation';
-import { SpellBook, SpellSlots } from './spells';
+import { GAME as G } from '../../../src/game/config';
+import { MatterWorld } from '../../../src/game/physics/MatterWorld';
+import { activeOutlines, rectOutline, sweepDown } from '../../../src/game/core/collision';
+import { pose } from '../../../src/game/core/pose';
+import { SevenBag, seededRandom } from '../../../src/game/core/randomizer';
+import type { Piece } from '../../../src/game/core/rules';
+import { Simulation } from '../../../src/game/core/simulation';
+import { SpellBook, SpellSlots } from '../../../src/game/core/spells';
 
 /** Always deals Q tree magic and E the giant spell. */
 const rootAndEnlarge = () => new SpellSlots(() => 0);

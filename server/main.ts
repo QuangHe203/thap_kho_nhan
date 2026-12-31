@@ -11,6 +11,7 @@ const HOST = process.env.HOST ?? '0.0.0.0';
 const PUBLIC_URL = process.env.PUBLIC_URL?.replace(/\/$/, '') ?? `http://localhost:${PORT}`;
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png',
+  '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon',
 };
 

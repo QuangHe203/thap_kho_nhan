@@ -3,11 +3,11 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
-import { outlines, pose } from '../src/game/core/pose';
-import { SpellBook, SpellSlots } from '../src/game/core/spells';
-import { WS_PATH, type ServerMessage } from '../src/net/protocol';
-import { attachGameServer, type GameServer } from './gameServer';
-import { ServerTower } from './tower';
+import { outlines, pose } from '../../src/game/core/pose';
+import { SpellBook, SpellSlots } from '../../src/game/core/spells';
+import { WS_PATH, type ServerMessage } from '../../src/net/protocol';
+import { attachGameServer, type GameServer } from '../../server/gameServer';
+import { ServerTower } from '../../server/tower';
 
 describe('pose', () => {
   it.each([16, 32])('rebuilds the outlines it was read from, with %i px squares', size => {
