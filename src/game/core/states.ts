@@ -33,13 +33,13 @@ export class Ready extends IdleState {
   readonly name = 'READY';
   private remaining = G.readyTime;
   step(context: SimulationContext, dt: number) {
-    if ((this.remaining -= dt) > 0) return;
+    if ((this.remaining -= dt) > 0) {return;}
     context.transition(new Playing());
     context.spawn();
   }
   /** Spells may be cast before the first piece appears. */
   dispatch(context: SimulationContext, command: Command) {
-    if (command === 'CAST_SLOT_Q' || command === 'CAST_SLOT_E') context.execute(command);
+    if (command === 'CAST_SLOT_Q' || command === 'CAST_SLOT_E') {context.execute(command);}
   }
 }
 
@@ -47,7 +47,7 @@ export class Playing extends IdleState {
   readonly name = 'PLAYING';
   step(context: SimulationContext, dt: number) {
     const outcome = context.advance(dt);
-    if (outcome) context.transition(new Ended(outcome));
+    if (outcome) {context.transition(new Ended(outcome));}
   }
   dispatch(context: SimulationContext, command: Command) { context.execute(command); }
   togglePause(context: SimulationContext) { context.transition(new Paused()); }
@@ -61,6 +61,6 @@ export class Paused extends IdleState {
 export class Ended extends IdleState {
   constructor(readonly name: Outcome) { super(); }
   step(context: SimulationContext, dt: number) {
-    if (this.name === 'GAME_OVER') context.petrify(dt);
+    if (this.name === 'GAME_OVER') {context.petrify(dt);}
   }
 }

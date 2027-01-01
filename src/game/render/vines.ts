@@ -54,7 +54,7 @@ export function drawVines(g: Graphics, outlines: Point[][], { magic, growth = 1,
 
   if (magic) {
     g.lineStyle(6 * scale, VINE.glow, 0.25);
-    for (const [p, q] of edges) g.lineBetween(p.x, p.y, q.x, q.y);
+    for (const [p, q] of edges) {g.lineBetween(p.x, p.y, q.x, q.y);}
   }
   edges.forEach(([p, q], e) => {
     const len = dist(p, q), n = Math.max(2, Math.ceil(len / (4 * scale)));
@@ -66,7 +66,7 @@ export function drawVines(g: Graphics, outlines: Point[][], { magic, growth = 1,
     }
     strokeRuns(g, points, visible, scale);
     points.forEach((pt, i) => {
-      if (!visible(pt)) return;
+      if (!visible(pt)) {return;}
       const side = i % 2 ? 1 : -1;
       if ((i + e) % 3 === 0) {
         const dir = Math.atan2(q.y - p.y, q.x - p.x);
@@ -77,7 +77,7 @@ export function drawVines(g: Graphics, outlines: Point[][], { magic, growth = 1,
         const rootDir = Math.atan2(ny * side, nx * side);
         drawRoot(g, pt.x, pt.y, rootDir, scale);
       }
-      if (magic && (i + e) % 7 === 3) g.fillStyle(VINE.flowers[e % 2]).fillCircle(pt.x, pt.y, 1.7 * scale);
+      if (magic && (i + e) % 7 === 3) {g.fillStyle(VINE.flowers[e % 2]).fillCircle(pt.x, pt.y, 1.7 * scale);}
     });
   });
 }
@@ -123,8 +123,8 @@ export function drawStrands(g: Graphics, a: Point[][], b: Point[][], growth: num
     .sort((x, y) => x.d - y.d);
   const picked: { p: Point; q: Point }[] = [];
   for (const pair of pairs) {
-    if (picked.length === 3) break;
-    if (picked.every(other => dist(other.p, pair.p) > 6 * scale)) picked.push(pair);
+    if (picked.length === 3) {break;}
+    if (picked.every(other => dist(other.p, pair.p) > 6 * scale)) {picked.push(pair);}
   }
   picked.forEach(({ p, q }, k) => {
     const len = Math.max(dist(p, q), 1), bulge = (k % 2 ? 1 : -1) * (5 + k * 2) * scale;
@@ -154,8 +154,8 @@ function strokeRuns(g: Graphics, points: Point[], visible: (p: Point) => boolean
     run = [];
   };
   for (const p of points) {
-    if (visible(p)) run.push(p);
-    else flush();
+    if (visible(p)) {run.push(p);}
+    else {flush();}
   }
   flush();
 }

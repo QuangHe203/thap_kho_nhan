@@ -13,12 +13,12 @@ export class InputController {
   constructor(target: Pick<Window, 'addEventListener'>) {
     target.addEventListener('keydown', e => {
       const action = KEYS[e.code];
-      if (!action) return;
+      if (!action) {return;}
       e.preventDefault();
-      if (e.repeat) return;
+      if (e.repeat) {return;}
       this.queue.push(action);
       if (action.startsWith('MOVE') || action === 'SOFT_DROP')
-        this.held.set(e.code, { command: action, wait: G.repeatDelay });
+        {this.held.set(e.code, { command: action, wait: G.repeatDelay });}
     });
     target.addEventListener('keyup', e => this.held.delete(e.code));
     target.addEventListener('blur', () => this.held.clear());
@@ -31,7 +31,7 @@ export class InputController {
         continue;
       }
       key.wait -= dt;
-      if (key.wait > 0) continue;
+      if (key.wait > 0) {continue;}
       this.queue.push(key.command);
       key.wait = G.repeatRate;
     }

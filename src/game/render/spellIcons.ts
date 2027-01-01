@@ -37,7 +37,7 @@ export class SpellIconsRenderer {
       const kind = loadout[slot];
       icon.setVisible(!!kind);
       badge.setVisible(!!kind);
-      if (!kind) continue;
+      if (!kind) {continue;}
       const x = anchor.x + OFFSET[slot], y = anchor.y - DISC / 2;
       icon.setTexture(iconKey(kind)).setPosition(x, y);
       badge.setPosition(x + Math.cos(Math.PI / 3) * DISC / 2, y + Math.sin(Math.PI / 3) * DISC / 2);
@@ -49,7 +49,7 @@ type Painter = (ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number
 const PAINTERS: Record<SpellKind, Painter> = { ROOT: paintRoot, ENLARGE: paintEnlarge };
 
 function createTextures(scene: Phaser.Scene) {
-  if (scene.textures.exists(iconKey('ROOT'))) return;
+  if (scene.textures.exists(iconKey('ROOT'))) {return;}
   for (const kind of SPELL_KINDS) {
     const tex = scene.textures.createCanvas(iconKey(kind), RES, RES)!;
     const ctx = tex.getContext();
@@ -75,7 +75,7 @@ function disc(ctx: CanvasRenderingContext2D, x: number, y: number, radius: numbe
   ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.fillStyle = fill;
   ctx.fill();
-  if (!stroke) return;
+  if (!stroke) {return;}
   ctx.strokeStyle = stroke;
   ctx.lineWidth = width;
   ctx.stroke();
@@ -210,7 +210,7 @@ function paintEnlarge(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: 
   ctx.fill();
   ctx.stroke();
   for (const [x, y, size] of [[-0.09, -0.06, 0.042], [0.06, -0.09, 0.035], [0.11, -0.01, 0.025]])
-    disc(ctx, x * r, y * r, size * r, '#fff3e0');
+    {disc(ctx, x * r, y * r, size * r, '#fff3e0');}
   ctx.restore();
 
   // Swirl of light
@@ -229,7 +229,7 @@ function paintEnlarge(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: 
     ctx.translate(distance * r, 0);
     ctx.beginPath();
     for (const [x, y] of [[0, -0.042], [0.1, -0.042], [0.1, -0.095], [0.21, 0], [0.1, 0.095], [0.1, 0.042], [0, 0.042]])
-      ctx.lineTo(x * r, y * r);
+      {ctx.lineTo(x * r, y * r);}
     ctx.closePath();
     ctx.fillStyle = '#ffe066';
     ctx.strokeStyle = '#5c2d00';
@@ -255,7 +255,7 @@ function paintEnlarge(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: 
   ctx.stroke();
   const face = (points: number[][], fill: string | CanvasGradient) => {
     ctx.beginPath();
-    for (const [x, y] of points) ctx.lineTo(x * s, y * s);
+    for (const [x, y] of points) {ctx.lineTo(x * s, y * s);}
     ctx.closePath();
     ctx.fillStyle = fill;
     ctx.strokeStyle = '#24144a';
@@ -332,7 +332,7 @@ function paintRoot(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: num
     const at = ([x, y]: number[]) => [cx + x * r, cy + y * r] as const;
     ctx.beginPath();
     ctx.moveTo(...at(points[0]));
-    for (let i = 1; i < points.length; i += 2) ctx.quadraticCurveTo(...at(points[i]), ...at(points[i + 1]));
+    for (let i = 1; i < points.length; i += 2) {ctx.quadraticCurveTo(...at(points[i]), ...at(points[i + 1]));}
     ctx.lineCap = ctx.lineJoin = 'round';
     ctx.lineWidth = width * r + r * 0.055;
     ctx.strokeStyle = '#2a1a0d';
@@ -362,9 +362,9 @@ function paintRoot(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: num
   ctx.restore();
 
   for (const [x, y, size] of [[0.02, -0.02, 0.06], [-0.18, 0.12, 0.05], [0.24, 0.28, 0.045], [-0.22, 0.45, 0.045], [0.08, 0.52, 0.04], [0.14, -0.45, 0.04]])
-    disc(ctx, cx + x * r, cy + y * r, size * r, '#b9ff66', '#1f4d14', r * 0.02);
+    {disc(ctx, cx + x * r, cy + y * r, size * r, '#b9ff66', '#1f4d14', r * 0.02);}
   for (const [x, y, size] of [[-0.5, -0.1, 0.022], [0.52, -0.25, 0.025], [0.4, -0.58, 0.02], [-0.45, -0.4, 0.02], [0.6, 0.15, 0.02]])
-    disc(ctx, cx + x * r, cy + y * r, size * r, 'rgba(185, 255, 102, 0.85)');
+    {disc(ctx, cx + x * r, cy + y * r, size * r, 'rgba(185, 255, 102, 0.85)');}
   ctx.restore();
 
   ring(ctx, cx, cy, r, '#7c512d', r * 0.12);

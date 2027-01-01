@@ -57,7 +57,7 @@ export class Room {
 
   /** A new player in the lowest free slot, or null when all four are taken. Joining mid-match means waiting for the next one. */
   join(): Credentials | null {
-    if (this.players.size >= ROOM_SIZE) return null;
+    if (this.players.size >= ROOM_SIZE) {return null;}
     const taken = new Set([...this.players.values()].map(p => p.slot));
     const slot = [...Array(ROOM_SIZE).keys()].find(s => !taken.has(s))!;
     const player: Player = { id: randomUUID(), token: randomBytes(16).toString('hex'), slot, status: 'NOT_READY', connected: true, disconnectedAt: 0 };
@@ -69,35 +69,35 @@ export class Room {
   /** Whether these credentials belong to a player still in the room. */
   verify({ playerId, token }: Credentials) {
     const player = this.players.get(playerId);
-    if (!player || token.length !== player.token.length) return false;
+    if (!player || token.length !== player.token.length) {return false;}
     return timingSafeEqual(Buffer.from(token), Buffer.from(player.token));
   }
 
   /** The player is back with a valid session. One who was in the match stays eliminated. */
   reconnect(playerId: string) {
     const player = this.players.get(playerId);
-    if (!player || player.connected) return;
+    if (!player || player.connected) {return;}
     player.connected = true;
-    if (player.status === 'DISCONNECTED') player.status = 'NOT_READY';
+    if (player.status === 'DISCONNECTED') {player.status = 'NOT_READY';}
     this.changed();
   }
 
   /** Before a match the slot is kept (for SLOT_TIMEOUT_MS); during one the player is eliminated at once. */
   disconnect(playerId: string) {
     const player = this.players.get(playerId);
-    if (!player?.connected) return;
+    if (!player?.connected) {return;}
     player.connected = false;
     player.disconnectedAt = this.now();
-    if (player.status === 'PLAYING') this.eliminate(player);
-    else if (player.status !== 'ELIMINATED') player.status = 'DISCONNECTED';
+    if (player.status === 'PLAYING') {this.eliminate(player);}
+    else if (player.status !== 'ELIMINATED') {player.status = 'DISCONNECTED';}
     this.changed();
   }
 
   /** Frees the slot right away. */
   leave(playerId: string) {
     const player = this.players.get(playerId);
-    if (!player) return;
-    if (player.status === 'PLAYING') this.eliminate(player);
+    if (!player) {return;}
+    if (player.status === 'PLAYING') {this.eliminate(player);}
     this.players.delete(playerId);
     this.changed();
     this.tryStart();
@@ -105,24 +105,24 @@ export class Room {
 
   setReady(playerId: string, ready: boolean) {
     const player = this.players.get(playerId);
-    if (!player?.connected || this.current === 'PLAYING') return;
-    if (player.status !== 'NOT_READY' && player.status !== 'READY') return;
+    if (!player?.connected || this.current === 'PLAYING') {return;}
+    if (player.status !== 'NOT_READY' && player.status !== 'READY') {return;}
     const status = ready ? 'READY' : 'NOT_READY';
-    if (player.status === status) return;
+    if (player.status === status) {return;}
     player.status = status;
     this.changed();
     this.tryStart();
   }
 
   input(playerId: string, commands: readonly Command[]) {
-    if (this.current !== 'PLAYING' || this.players.get(playerId)?.status !== 'PLAYING') return;
+    if (this.current !== 'PLAYING' || this.players.get(playerId)?.status !== 'PLAYING') {return;}
     this.towers.find(t => t.playerId === playerId)?.input(commands);
   }
 
   /** One fixed step of the match, plus the room's timers. */
   step() {
-    if (this.current === 'PLAYING') this.stepMatch();
-    else if (this.current === 'FINISHED') this.stepResult();
+    if (this.current === 'PLAYING') {this.stepMatch();}
+    else if (this.current === 'FINISHED') {this.stepResult();}
     this.releaseSlots();
   }
 
@@ -143,7 +143,7 @@ export class Room {
   }
 
   private stepMatch() {
-    for (const tower of this.towers) tower.step();
+    for (const tower of this.towers) {tower.step();}
     for (const tower of this.towers) {
       const owner = this.players.get(tower.playerId);
       if (!tower.live && tower.state === 'GAME_OVER' && owner?.status === 'PLAYING') {
@@ -152,7 +152,7 @@ export class Room {
       }
     }
     const winners = this.decide();
-    if (winners) this.finish(winners);
+    if (winners) {this.finish(winners);}
   }
 
   /**
@@ -162,12 +162,12 @@ export class Room {
    */
   private decide(): string[] | null {
     const reached = this.towers.filter(t => t.state === 'VICTORY');
-    if (reached.length > 0) return idsOf(reached);
+    if (reached.length > 0) {return idsOf(reached);}
     const live = this.towers.filter(t => t.live);
-    if (this.towers.length === 1) return live.length > 0 ? null : [];
+    if (this.towers.length === 1) {return live.length > 0 ? null : [];}
     const standing = this.towers.filter(t => !t.forfeited);
-    if (live.length === 0) return idsOf(standing.filter(t => !standing.some(other => isTaller(other.height, t.height))));
-    if (live.length > 1) return null;
+    if (live.length === 0) {return idsOf(standing.filter(t => !standing.some(other => isTaller(other.height, t.height))));}
+    if (live.length > 1) {return null;}
     const [last] = live;
     return standing.every(t => t === last || isTaller(last.height, t.height)) ? [last.playerId] : null;
   }
@@ -175,9 +175,9 @@ export class Room {
   /** The result stays up for RESULT_MS after the last lost tower has turned to stone. */
   private stepResult() {
     if (this.petrifying) {
-      for (const tower of this.towers) if (tower.petrifying) tower.step();
+      for (const tower of this.towers) {if (tower.petrifying) {tower.step();}}
       this.finishedAt = this.now();
-      if (!this.petrifying) this.changed();
+      if (!this.petrifying) {this.changed();}
     } else if (this.now() - this.finishedAt >= RESULT_MS) {
       this.current = 'WAITING';
       this.towers = [];
@@ -187,9 +187,9 @@ export class Room {
 
   /** Starts once every player in the room is ready; a disconnected player holds everyone up until back or released. */
   private tryStart() {
-    if (this.current === 'PLAYING' || this.players.size === 0) return;
+    if (this.current === 'PLAYING' || this.players.size === 0) {return;}
     const players = [...this.players.values()];
-    if (!players.every(p => p.status === 'READY')) return;
+    if (!players.every(p => p.status === 'READY')) {return;}
     const seed = Math.floor(this.random() * 2 ** 32);
     const spells = new SpellBook();
     this.towers = players.sort((a, b) => a.slot - b.slot).map(p => {
@@ -206,8 +206,8 @@ export class Room {
     this.current = 'FINISHED';
     this.finishedAt = this.now();
     this.winners = winners;
-    for (const tower of this.towers) tower.clearSpells();
-    for (const player of this.players.values()) player.status = player.connected ? 'NOT_READY' : 'DISCONNECTED';
+    for (const tower of this.towers) {tower.clearSpells();}
+    for (const player of this.players.values()) {player.status = player.connected ? 'NOT_READY' : 'DISCONNECTED';}
     this.changed();
   }
 
@@ -220,11 +220,11 @@ export class Room {
     const now = this.now();
     let released = false;
     for (const player of [...this.players.values()]) {
-      if (player.status !== 'DISCONNECTED' || now - player.disconnectedAt < SLOT_TIMEOUT_MS) continue;
+      if (player.status !== 'DISCONNECTED' || now - player.disconnectedAt < SLOT_TIMEOUT_MS) {continue;}
       this.players.delete(player.id);
       released = true;
     }
-    if (!released) return;
+    if (!released) {return;}
     this.changed();
     this.tryStart();
   }

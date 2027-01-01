@@ -19,13 +19,13 @@ export class SpellSlots {
   /** Casts the slot's spell, if it holds one. The slot empties only if `cast` succeeds. */
   use(slot: SpellSlot, cast: (kind: SpellKind) => boolean) {
     const kind = this.held[slot];
-    if (kind && cast(kind)) this.held[slot] = null;
+    if (kind && cast(kind)) {this.held[slot] = null;}
   }
 
   /** Puts a spell in the first empty slot. Refused when none is empty or the spell is already held. */
   grant(kind: SpellKind): boolean {
     const empty = SLOTS.find(slot => !this.held[slot]);
-    if (!empty || SLOTS.some(slot => this.held[slot] === kind)) return false;
+    if (!empty || SLOTS.some(slot => this.held[slot] === kind)) {return false;}
     this.held[empty] = kind;
     return true;
   }
@@ -58,8 +58,8 @@ export class SpellBook {
 
   /** Gives every tower the giant spell, unless a spell is already in force. */
   castGiant(): boolean {
-    if (this.giantActive || this.anyInPlay(t => t.vinesPending)) return false;
-    for (const target of this.targets) if (target.inPlay) target.receiveGiant();
+    if (this.giantActive || this.anyInPlay(t => t.vinesPending)) {return false;}
+    for (const target of this.targets) {if (target.inPlay) {target.receiveGiant();}}
     return true;
   }
 
