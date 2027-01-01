@@ -33,8 +33,8 @@ const headroom = (scale: number) =>
 
 /**
  * Stylised animated sea anchored to the world bottom (scrollFactor 1, 1).
- * Rendered directly onto a CanvasTexture without GeometryMasks so every lane camera clips
- * and scrolls it independently while waves keep animating continuously.
+ * Rendered directly onto a CanvasTexture without GeometryMasks so the shared match camera clips
+ * and scrolls it with the scenery while waves keep animating continuously.
  */
 export class WaterRenderer {
   private static readonly STEP = 8;

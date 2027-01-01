@@ -28,7 +28,7 @@ export const loadBackground = (scene: Phaser.Scene) => scene.load.image(BACKGROU
 
 /**
  * Sky, horizon and sea backdrop. The camera background colour (`BACKGROUND_COLOR`) and clouds stay
- * with each lane camera vertically while the painted horizon, sea and ripples stay anchored to the world
+ * with the shared camera vertically while the painted horizon, sea and ripples stay anchored to the world
  * bottom and scroll down off-screen as a tower rises.
  */
 export class BackgroundRenderer {
