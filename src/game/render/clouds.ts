@@ -62,7 +62,8 @@ export class DriftingClouds {
   constructor(scene: Phaser.Scene, count: number, private top: number, private bottom: number) {
     for (let i = 0; i < count; i++) {
       const { kind } = DRIFT_KINDS[i % DRIFT_KINDS.length];
-      this.clouds.push({ image: addCloud(scene, kind, 1).setAlpha(0.92).setScrollFactor(0), speed: 0 });
+      // scrollFactorX = 1 aligns clouds seamlessly across all lanes; scrollFactorY = 0 keeps them pinned to each player's camera.
+      this.clouds.push({ image: addCloud(scene, kind, 1).setAlpha(0.92).setScrollFactor(1, 0), speed: 0 });
     }
   }
 
