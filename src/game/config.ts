@@ -13,7 +13,7 @@ export const GAME = {
   /** Grass level of the island the house stands on (its front lawn). */
   islandY: 507,
   platformCells: 6,
-  targetHeight: 15,
+  targetHeight: 25,
   maxLost: 3,
   level: 1,
   holdToWin: 3,
@@ -59,4 +59,18 @@ export const TREE_MAGIC = {
   boltTime: 0.04,
   /** Seconds for vines to burst over the piece in hand once the bolt strikes. */
   castGrowTime: 0.22
+};
+/** Per-player vertical camera tracking. */
+export const CAMERA = {
+  /** Exponential damping time constant (ms) when following the tower's highest block. */
+  smoothMs: 250,
+};
+/** Checkered finish line visibility and geometry (in world pixels). */
+export const FINISH_LINE = {
+  /** Distance from the tower/camera height to the finish line at which it begins fading in. */
+  revealDistance: 14 * GAME.cell,
+  /** Distance over which the finish line fades from hidden (0) to fully visible (1). */
+  fadeRange: 3 * GAME.cell,
+  /** Side length of each black/white square (2 rows tall, spanning the full board width). */
+  squareSize: 8,
 };

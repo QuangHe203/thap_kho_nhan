@@ -44,7 +44,8 @@ export class SeaRipples {
   private points: Phaser.Math.Vector2[] = [];
 
   constructor(scene: Phaser.Scene) {
-    this.gfx = scene.add.graphics().setScrollFactor(0);
+    // Anchored in world space so ripples scroll down off-screen with the sea as a lane camera climbs.
+    this.gfx = scene.add.graphics().setScrollFactor(1, 1);
   }
 
   layout(width: number) {
