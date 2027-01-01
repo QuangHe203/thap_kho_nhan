@@ -1,4 +1,4 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 
 /** Sizes are in pixels at this viewport height and scale with the real one. */
 const REFERENCE_HEIGHT = 1080;
@@ -61,14 +61,14 @@ export class WaterRenderer {
       k2: TAU / (WAVES[1].wavelength * scale), p2: phase(seconds, WAVES[1].period),
       bob: BOB.amplitude * scale * Math.sin(phase(seconds, BOB.period))
     };
-    if (resized) this.layout(width, height, state);
+    if (resized) {this.layout(width, height, state);}
     this.draw(width, height, state);
   }
 
   private layout(width: number, height: number, s: WaveState) {
     this.top = Math.floor(s.surfaceY - headroom(s.scale));
     const texHeight = height - this.top;
-    if (this.scene.textures.exists(TEXTURE_KEY)) this.scene.textures.remove(TEXTURE_KEY);
+    if (this.scene.textures.exists(TEXTURE_KEY)) {this.scene.textures.remove(TEXTURE_KEY);}
     this.texture = this.scene.textures.createCanvas(TEXTURE_KEY, width, texHeight)!;
     const ctx = this.texture.getContext();
     this.gradient = ctx.createLinearGradient(0, s.surfaceY - this.top, 0, texHeight);
@@ -86,7 +86,7 @@ export class WaterRenderer {
 
   private draw(width: number, height: number, s: WaveState) {
     const tex = this.texture;
-    if (!tex || !this.gradient) return;
+    if (!tex || !this.gradient) {return;}
     const ctx = tex.getContext();
     const texHeight = height - this.top;
     const a1 = WAVES[0].amplitude * s.scale, a2 = WAVES[1].amplitude * s.scale;
@@ -99,7 +99,7 @@ export class WaterRenderer {
     // Water body clipped directly to the wave contour (no GeometryMask needed).
     ctx.beginPath();
     ctx.moveTo(0, texHeight);
-    for (let i = 0; i < this.xs.length; i++) ctx.lineTo(this.xs[i], this.ys[i]);
+    for (let i = 0; i < this.xs.length; i++) {ctx.lineTo(this.xs[i], this.ys[i]);}
     ctx.lineTo(width, texHeight);
     ctx.closePath();
     ctx.fillStyle = this.gradient;
@@ -109,7 +109,7 @@ export class WaterRenderer {
     const rimOffset = (HIGHLIGHT.thickness + RIM.thickness) * s.scale / 2;
     ctx.beginPath();
     ctx.moveTo(this.xs[0], this.ys[0] + rimOffset);
-    for (let i = 1; i < this.xs.length; i++) ctx.lineTo(this.xs[i], this.ys[i] + rimOffset);
+    for (let i = 1; i < this.xs.length; i++) {ctx.lineTo(this.xs[i], this.ys[i] + rimOffset);}
     ctx.strokeStyle = RIM.color;
     ctx.lineWidth = RIM.thickness * s.scale;
     ctx.lineJoin = 'round';
@@ -118,7 +118,7 @@ export class WaterRenderer {
     // Bright crest highlight along the surface.
     ctx.beginPath();
     ctx.moveTo(this.xs[0], this.ys[0]);
-    for (let i = 1; i < this.xs.length; i++) ctx.lineTo(this.xs[i], this.ys[i]);
+    for (let i = 1; i < this.xs.length; i++) {ctx.lineTo(this.xs[i], this.ys[i]);}
     ctx.strokeStyle = HIGHLIGHT.color;
     ctx.lineWidth = HIGHLIGHT.thickness * s.scale;
     ctx.stroke();

@@ -33,7 +33,7 @@ export const overlaps = (squares: Point[][], obstacles: Point[][]) =>
 /** Top and bottom of a convex outline on the vertical line through x. */
 function column(outline: Point[], x: number) {
   const ys = edges(outline).flatMap(([p, q]) => {
-    if (x < Math.min(p.x, q.x) || x > Math.max(p.x, q.x)) return [];
+    if (x < Math.min(p.x, q.x) || x > Math.max(p.x, q.x)) {return [];}
     return p.x === q.x ? [p.y, q.y] : [p.y + (q.y - p.y) * (x - p.x) / (q.x - p.x)];
   });
   return { top: Math.min(...ys), bottom: Math.max(...ys) };
@@ -43,12 +43,12 @@ function column(outline: Point[], x: number) {
 function reach(a: Point[], b: Point[]) {
   const ax = a.map(p => p.x), bx = b.map(p => p.x);
   const left = Math.max(Math.min(...ax), Math.min(...bx)), right = Math.min(Math.max(...ax), Math.max(...bx));
-  if (right - left <= SKIN) return null;
+  if (right - left <= SKIN) {return null;}
   // Both outlines are convex, so the smallest gap is at an end of the stretch or at a corner inside it.
   const columns = [left, right, ...[...ax, ...bx].filter(x => x > left && x < right)]
     .map(x => ({ moving: column(a, x), still: column(b, x) }));
   const closest = columns.reduce((best, c) => c.still.top - c.moving.bottom < best.still.top - best.moving.bottom ? c : best);
-  if (closest.still.bottom <= closest.moving.top + SKIN) return null;
+  if (closest.still.bottom <= closest.moving.top + SKIN) {return null;}
   return { gap: Math.max(0, closest.still.top - closest.moving.bottom), left, right, bottom: closest.moving.bottom };
 }
 
@@ -58,7 +58,7 @@ export interface Contact { x: number; y: number; width: number; }
 /** Moves squares down by up to `distance`, stopping exactly at the first obstacle, so nothing is skipped at any speed. */
 export function sweepDown(squares: Point[][], obstacles: Point[][], distance: number): { distance: number; contact: Contact | null } {
   const hits = squares.flatMap(s => obstacles.flatMap(o => reach(s, o) ?? [])).filter(hit => hit.gap <= distance);
-  if (hits.length === 0) return { distance, contact: null };
+  if (hits.length === 0) {return { distance, contact: null };}
   const gap = Math.min(...hits.map(h => h.gap));
   const touching = hits.filter(h => h.gap <= gap + SKIN);
   const left = Math.min(...touching.map(h => h.left)), right = Math.max(...touching.map(h => h.right));

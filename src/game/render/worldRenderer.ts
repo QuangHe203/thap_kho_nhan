@@ -39,17 +39,17 @@ export class WorldRenderer {
     this.bricks.begin();
     this.drawTargetLine(finishLineAlpha(cameraHeight), finishSpan.left, finishSpan.right);
     if (world) {
-      for (const piece of world.pieces) this.drawPiece(piece);
+      for (const piece of world.pieces) {this.drawPiece(piece);}
       for (const bond of world.bonds)
-        drawStrands(this.top, bond.a.body.outlines(), bond.b.body.outlines(), bond.growth, DETAIL_SCALE);
-      if (world.active) this.drawActive(world.active, cameraHeight);
+        {drawStrands(this.top, bond.a.body.outlines(), bond.b.body.outlines(), bond.growth, DETAIL_SCALE);}
+      if (world.active) {this.drawActive(world.active, cameraHeight);}
     }
     this.bricks.end();
   }
 
   /** Full-width black-and-white checkered finish line across the player's camera viewport. */
   private drawTargetLine(alpha: number, left: number, right: number) {
-    if (alpha <= 0 || right <= left) return;
+    if (alpha <= 0 || right <= left) {return;}
     const size = FINISH_LINE.squareSize;
     const targetY = G.platformY - G.targetHeight * G.cell;
     const topY = targetY - size;
@@ -73,17 +73,19 @@ export class WorldRenderer {
   private drawPiece(piece: PieceView) {
     const outlines = piece.body.outlines();
     for (const outline of outlines)
-      this.g.fillStyle(0x000000, 0.22)
-        .fillPoints(outline.map(v => new Phaser.Math.Vector2(v.x + 4 * DETAIL_SCALE, v.y + 5 * DETAIL_SCALE)), true);
+      {this.g.fillStyle(0x000000, 0.22)
+        .fillPoints(outline.map(v => new Phaser.Math.Vector2(v.x + 4 * DETAIL_SCALE, v.y + 5 * DETAIL_SCALE)), true);}
     const { angle, origin, size, cells } = pose(outlines);
     this.bricks.rotated(piece.kind, cells, cells[0], origin.x, origin.y, angle, size, piece.stone);
-    if (piece.hasVines) this.drawPieceVines(piece);
+    if (piece.hasVines) {this.drawPieceVines(piece);}
   }
 
   private drawPieceVines(piece: PieceView) {
     const outlines = piece.body.outlines(), source = piece.vineSource;
-    const origin = piece.vineGrowth >= 1 ? undefined
-      : source ? closestPoint(outlines, source.body.outlines()) : centre(outlines.flat());
+    let origin: Point | undefined;
+    if (!(piece.vineGrowth >= 1)) {
+      origin = source ? closestPoint(outlines, source.body.outlines()) : centre(outlines.flat());
+    }
     drawVines(this.top, outlines, { magic: piece.hasTreeMagic, growth: piece.vineGrowth, origin, scale: DETAIL_SCALE });
   }
 
@@ -97,7 +99,7 @@ export class WorldRenderer {
       (Math.max(...xs) - Math.min(...xs) + 1) * s, waterY - guideTop
     );
     this.bricks.upright(kind, cells, x, y, s);
-    if (!treeMagic || vineGrowth <= 0) return;
+    if (!treeMagic || vineGrowth <= 0) {return;}
     const outlines = cells.map(([cx, cy]) => square(x + cx * s, y + cy * s, s));
     drawVines(this.top, outlines, { magic: true, growth: vineGrowth, origin: centre(outlines.flat()), scale: DETAIL_SCALE });
   }

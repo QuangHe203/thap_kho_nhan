@@ -19,19 +19,19 @@ const CONTROLS = '<p>A / ← and D / →: move<br>W / ↑: rotate clockwise<br>S
 
 export function screen(view: ScreenView): Screen {
   const { status, room, me } = view;
-  if (status === 'rejected') return { style: 'dim', html: `<h1>Tower Rush</h1><h2>The room is full</h2><p>All ${ROOM_SIZE} slots are taken. Try again later.</p>${button('retry', 'Try again')}` };
-  if (status === 'left') return { style: 'dim', html: `<h1>Tower Rush</h1><h2>You left the room</h2>${button('retry', 'Join again')}` };
-  if (status === 'offline') return { style: 'dim', html: '<h2>Connection lost</h2><p>Reconnecting…</p>' };
-  if (status === 'connecting' || !room) return { style: 'dim', html: '<h2>Connecting…</h2>' };
+  if (status === 'rejected') {return { style: 'dim', html: `<h1>Tower Rush</h1><h2>The room is full</h2><p>All ${ROOM_SIZE} slots are taken. Try again later.</p>${button('retry', 'Try again')}` };}
+  if (status === 'left') {return { style: 'dim', html: `<h1>Tower Rush</h1><h2>You left the room</h2>${button('retry', 'Join again')}` };}
+  if (status === 'offline') {return { style: 'dim', html: '<h2>Connection lost</h2><p>Reconnecting…</p>' };}
+  if (status === 'connecting' || !room) {return { style: 'dim', html: '<h2>Connecting…</h2>' };}
 
   const mine = room.players.find(p => p.id === me);
   if (room.state === 'PLAYING') {
-    if (mine?.status === 'ELIMINATED') return { style: 'banner', html: '<p>You are out. The match goes on without you.</p>' };
-    if (mine?.status !== 'PLAYING') return { style: 'banner', html: '<p>A match is in progress. You will play in the next one.</p>' };
+    if (mine?.status === 'ELIMINATED') {return { style: 'banner', html: '<p>You are out. The match goes on without you.</p>' };}
+    if (mine?.status !== 'PLAYING') {return { style: 'banner', html: '<p>A match is in progress. You will play in the next one.</p>' };}
     return { style: '', html: '' };
   }
   // Leave the towers in view until the lost ones have turned to stone.
-  if (room.state === 'FINISHED' && room.petrifying) return { style: 'banner', html: `<p>${result(room)}</p>` };
+  if (room.state === 'FINISHED' && room.petrifying) {return { style: 'banner', html: `<p>${result(room)}</p>` };}
   const heading = room.state === 'FINISHED' ? `<h2>${result(room)}</h2>` : '<h1>Tower Rush</h1>';
   const last = room.state === 'WAITING' && room.winners ? `<p class="last">Last match: ${result(room)}</p>` : '';
   return { style: 'dim', html: heading + last + lobby(room, mine, view.controlsOpen) };
@@ -39,14 +39,14 @@ export function screen(view: ScreenView): Screen {
 
 function result(room: RoomView) {
   const names = (room.winners ?? []).map(id => escape(room.players.find(p => p.id === id)?.name ?? 'A player that left'));
-  if (names.length === 0) return 'Nobody reached the goal';
+  if (names.length === 0) {return 'Nobody reached the goal';}
   return names.length === 1 ? `🏆 ${names[0]} wins!` : `🏆 ${names.join(' and ')} win!`;
 }
 
 function lobby(room: RoomView, mine: PlayerView | undefined, controlsOpen: boolean) {
   const rows = Array.from({ length: ROOM_SIZE }, (_, slot) => {
     const p = room.players.find(player => player.slot === slot);
-    if (!p) return `<li class="empty"><span class="name">Open slot</span></li>`;
+    if (!p) {return `<li class="empty"><span class="name">Open slot</span></li>`;}
     const you = p.id === mine?.id ? ' <em>(you)</em>' : '';
     return `<li class="${p.status.toLowerCase().replace('_', '-')}"><span class="name">${escape(p.name)}${you}</span><span class="status">${STATUS_LABEL[p.status]}</span></li>`;
   }).join('');

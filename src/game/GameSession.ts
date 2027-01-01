@@ -21,7 +21,7 @@ export class GameSession {
   play() { this.replace(this.createSimulation()); }
   menu() { this.replace(null); }
   /** Does nothing in the menu. */
-  restart() { if (this.simulation) this.play(); }
+  restart() { if (this.simulation) {this.play();} }
 
   togglePause() {
     this.simulation?.togglePause();
@@ -30,8 +30,8 @@ export class GameSession {
 
   step(commands: Command[]) {
     const simulation = this.simulation;
-    if (!simulation) return;
-    for (const command of commands) simulation.dispatch(command);
+    if (!simulation) {return;}
+    for (const command of commands) {simulation.dispatch(command);}
     simulation.step();
     this.publish();
   }
@@ -45,7 +45,7 @@ export class GameSession {
   private publish() {
     const snapshot = this.snapshot();
     const state = snapshot?.state ?? 'MENU';
-    if (state === this.published) return;
+    if (state === this.published) {return;}
     this.published = state;
     this.events.emit('stateChanged', snapshot);
   }

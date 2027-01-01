@@ -25,12 +25,12 @@ describe('pose', () => {
 describe('ServerTower', () => {
   it('runs a tower from commands and frames its pieces', () => {
     const tower = new ServerTower('p', 'Player 1', 42);
-    for (let i = 0; i < 70; i++) tower.step();
+    for (let i = 0; i < 70; i++) {tower.step();}
     expect(tower.frame().active).not.toBeNull();
     tower.input(['ROTATE_CLOCKWISE', 'DROP_PIECE']);
     tower.step();
     expect(tower.frame().pieces).toHaveLength(0);
-    for (let i = 0; i < 60 && tower.frame().pieces.length === 0; i++) tower.step();
+    for (let i = 0; i < 60 && tower.frame().pieces.length === 0; i++) {tower.step();}
     const frame = tower.frame();
     expect(frame.pieces).toHaveLength(1);
     expect(frame.pieces[0].cells).toHaveLength(8);
@@ -42,7 +42,7 @@ describe('ServerTower', () => {
   it('frames the spell slots, ignoring repeated and empty-slot presses', () => {
     // Deals Q tree magic.
     const tower = new ServerTower('p', 'Player 1', 42, new SpellBook(), new SpellSlots(() => 0));
-    for (let i = 0; i < 70; i++) tower.step();
+    for (let i = 0; i < 70; i++) {tower.step();}
     expect(tower.frame().spells).toEqual({ Q: 'ROOT', E: 'ENLARGE' });
 
     tower.input(['CAST_SLOT_Q', 'CAST_SLOT_Q']);
@@ -82,7 +82,7 @@ describe('game server sessions', () => {
   it('lets a refreshed tab keep its player but gives a duplicated tab a new one', async () => {
     await start();
     const first = await open();
-    if (first.reply.t !== 'welcome') throw new Error('not welcomed');
+    if (first.reply.t !== 'welcome') {throw new Error('not welcomed');}
     const session = { playerId: first.reply.playerId, token: first.reply.token };
 
     const duplicate = await open(session);
@@ -98,7 +98,7 @@ describe('game server sessions', () => {
 
   it('rejects a fifth tab', async () => {
     await start();
-    for (let i = 0; i < 4; i++) expect((await open()).reply.t).toBe('welcome');
+    for (let i = 0; i < 4; i++) {expect((await open()).reply.t).toBe('welcome');}
     expect((await open()).reply).toEqual({ t: 'rejected', reason: 'ROOM_FULL' });
   });
 });
