@@ -16,7 +16,7 @@ export const GAME = {
   targetHeight: 25,
   maxLost: 3,
   level: 1,
-  holdToWin: 3,
+  holdToWin: 10,
   /** Seconds between pieces turning to stone, lowest first, once a tower is out of lives. */
   petrifyInterval: 0.4,
   readyTime: 0.5,
