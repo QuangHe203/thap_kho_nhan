@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { GAME as G, TREE_MAGIC as T } from '../config';
+import { viewportTopWorldY } from './camera';
 import { BOARD_SCALE } from './lanes';
 
 type Point = { x: number; y: number };
@@ -24,10 +25,6 @@ const BOLT_JITTER_MS = 30;
 const BEAM_MS = 800;
 const BEAM_RISE_MS = 90;
 const BEAM_FADE_MS = 350;
-/** World y above the top of the screen, where the beam ends. */
-const SKY_Y = G.platformY - G.platformScreenY / BOARD_SCALE - 40;
-const TOWER_FOLLOW_START = 5;
-const TOWER_FOLLOW_DISTANCE = 0.65;
 /** Hover bob: about 1cm (37.5px) from top to bottom on a 720px screen. */
 const BOB_AMPLITUDE = 37.5 / 2 / BOARD_SCALE;
 
@@ -45,9 +42,15 @@ export class WizardRenderer {
   private beamLeft = 0;
   private towerY = HOME.y;
   private baseY = HOME.y;
+  private cameraHeight = 0;
 
-  /** `shakes`: the bolt's impact shakes the camera; only for the local player's mage, so others' casts do not. */
-  constructor(private scene: Phaser.Scene, board: Phaser.GameObjects.Container, private shakes = true) {
+  /** `shakes`: the bolt's impact shakes this player's camera; only for the local player's mage. */
+  constructor(
+    private scene: Phaser.Scene,
+    board: Phaser.GameObjects.Container,
+    private camera: Phaser.Cameras.Scene2D.Camera,
+    private shakes = true
+  ) {
     createCloudMageTexture(scene);
     this.root = scene.add.image(HOME.x, HOME.y, TEXTURE_KEY)
       .setOrigin(0.5, 0.5)
@@ -79,25 +82,24 @@ export class WizardRenderer {
     this.boltJitter = 0;
   }
 
-  /** Giant spell: a wide white beam straight up. It affects every tower, so every client's camera shakes. */
+  /** Giant spell: a wide white beam straight up. It affects every tower, so every camera shakes. */
   castGiantSpell() {
     this.cast();
     this.beamLeft = BEAM_MS;
-    this.scene.cameras.main.shake(90, 0.0025);
+    for (const cam of this.scene.cameras.cameras) cam.shake(90, 0.0025);
   }
 
-  /** Follows the tower top while the camera stays fixed. */
-  followHeight(height: number) {
-    const rise = Math.max(0, height - TOWER_FOLLOW_START) * G.cell * TOWER_FOLLOW_DISTANCE;
-    this.towerY = Math.max(120, HOME.y - rise);
+  /** Keeps the mage alongside the tower top as the lane camera moves up and down. */
+  followHeight(cameraHeightCells: number) {
+    this.cameraHeight = Math.max(0, cameraHeightCells);
+    this.towerY = HOME.y - this.cameraHeight * G.cell;
   }
 
   /** `target` is the centre of the piece in hand, if any; the bolt keeps aiming at it. */
   update(time: number, delta: number, target: Point | null = null) {
     const t = time / 1000;
-    const targetY = Math.max(120, this.towerY);
     // Ease the resting height separately so the bob is not fed back into it and amplified.
-    this.baseY += (targetY - this.baseY) * (1 - Math.exp(-delta / 350));
+    this.baseY += (this.towerY - this.baseY) * (1 - Math.exp(-delta / 350));
     this.root.setPosition(
       HOME.x + Math.sin(t * 0.7) * 2,
       this.baseY + Math.sin(t * 1.6) * BOB_AMPLITUDE
@@ -120,7 +122,8 @@ export class WizardRenderer {
     if (this.beamLeft <= 0) return;
     const elapsed = BEAM_MS - this.beamLeft;
     const fade = Math.min(1, this.beamLeft / BEAM_FADE_MS);
-    const length = Math.max(60, tip.y - SKY_Y) * Math.min(1, elapsed / BEAM_RISE_MS);
+    const skyY = viewportTopWorldY(this.cameraHeight) - 40;
+    const length = Math.max(60, tip.y - skyY) * Math.min(1, elapsed / BEAM_RISE_MS);
     const pulse = 1 + Math.sin(elapsed / 25) * 0.08;
     const g = this.magic;
     for (const [width, color, alpha] of [[38, 0xdfeeff, 0.2], [24, 0xffffff, 0.45], [13, 0xffffff, 1]]) {
@@ -139,7 +142,7 @@ export class WizardRenderer {
     if (this.boltLeft <= 0 || !this.boltTarget) return;
     const elapsed = BOLT_MS - this.boltLeft;
     const reach = Math.min(1, elapsed / (T.boltTime * 1000));
-    if (wasFlying && reach >= 1 && this.shakes) this.scene.cameras.main.shake(90, 0.0025);
+    if (wasFlying && reach >= 1 && this.shakes) this.camera.shake(90, 0.0025);
     const fade = Math.min(1, this.boltLeft / 160);
     this.boltJitter -= delta;
     if (this.boltJitter <= 0) {
