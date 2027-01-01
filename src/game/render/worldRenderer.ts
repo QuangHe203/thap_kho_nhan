@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
-import { GAME as G } from '../config';
+import { FINISH_LINE, GAME as G } from '../config';
 import { cellCentres, cellSize } from '../core/activePiece';
 import { centre, pose } from '../core/pose';
 import type { Active, PieceView, Point, WorldView } from '../types';
 import { BrickLayer } from './brickTexture';
+import { finishLineAlpha, viewportTopWorldY } from './camera';
 import { addHouse } from './house';
-import { closestPoint, drawStrands, drawVines } from './vines';
 import { BOARD_SCALE } from './lanes';
+import { closestPoint, drawStrands, drawVines } from './vines';
 import { SURFACE } from './water';
 
 /** Vines and shadows are sized for 32px cells. */
@@ -32,24 +33,41 @@ export class WorldRenderer {
     board.add(this.top);
   }
 
-  draw(world: WorldView | null) {
+  draw(world: WorldView | null, cameraHeight = 0, finishSpan = { left: 0, right: G.boardWidth }) {
     this.g.clear();
     this.top.clear();
     this.bricks.begin();
-    this.drawTargetLine();
+    this.drawTargetLine(finishLineAlpha(cameraHeight), finishSpan.left, finishSpan.right);
     if (world) {
       for (const piece of world.pieces) this.drawPiece(piece);
       for (const bond of world.bonds)
         drawStrands(this.top, bond.a.body.outlines(), bond.b.body.outlines(), bond.growth, DETAIL_SCALE);
-      if (world.active) this.drawActive(world.active);
+      if (world.active) this.drawActive(world.active, cameraHeight);
     }
     this.bricks.end();
   }
 
-  private drawTargetLine() {
+  /** Full-width black-and-white checkered finish line across the player's camera viewport. */
+  private drawTargetLine(alpha: number, left: number, right: number) {
+    if (alpha <= 0 || right <= left) return;
+    const size = FINISH_LINE.squareSize;
     const targetY = G.platformY - G.targetHeight * G.cell;
-    this.g.fillStyle(0x6dffc8, 0.9);
-    for (let x = G.cell; x < G.boardWidth - G.cell; x += 26) this.g.fillRect(x, targetY - 3, 12, 6);
+    const topY = targetY - size;
+    const rows = 2;
+    const startCol = Math.floor(left / size);
+    const endCol = Math.ceil(right / size);
+    const width = right - left;
+    this.g.fillStyle(0x000000, 0.25 * alpha).fillRect(left, topY + 2, width, size * rows);
+    for (let row = 0; row < rows; row++) {
+      for (let col = startCol; col < endCol; col++) {
+        const isLight = (((row + col) % 2) + 2) % 2 === 0;
+        const x0 = Math.max(left, col * size);
+        const x1 = Math.min(right, (col + 1) * size);
+        this.g.fillStyle(isLight ? 0xffffff : 0x1b1526, alpha)
+          .fillRect(x0, topY + row * size, x1 - x0, size);
+      }
+    }
+    this.g.lineStyle(1, 0x1b1526, 0.9 * alpha).strokeRect(left, topY, width, size * rows);
   }
 
   private drawPiece(piece: PieceView) {
@@ -69,10 +87,10 @@ export class WorldRenderer {
     drawVines(this.top, outlines, { magic: piece.hasTreeMagic, growth: piece.vineGrowth, origin, scale: DETAIL_SCALE });
   }
 
-  private drawActive(active: Readonly<Active>) {
+  private drawActive(active: Readonly<Active>, cameraHeight: number) {
     const { kind, cells, x, y, treeMagic, vineGrowth } = active;
     const s = cellSize(active), xs = cells.map(c => c[0]);
-    const guideTop = G.platformY - G.platformScreenY / BOARD_SCALE;
+    const guideTop = viewportTopWorldY(cameraHeight);
     const waterY = G.platformY + (G.height * SURFACE - G.platformScreenY) / BOARD_SCALE;
     this.g.fillStyle(0xffffff, 0.08).fillRect(
       x + Math.min(...xs) * s, guideTop,

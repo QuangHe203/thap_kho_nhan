@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { GAME as G } from '../config';
-import { cancelZoom } from './camera';
 import { DriftingClouds } from './clouds';
 import { SeaRipples } from './ripples';
 import { SURFACE } from './water';
@@ -27,9 +26,12 @@ const CLOUD_BOTTOM = HORIZON_Y - 40;
 
 export const loadBackground = (scene: Phaser.Scene) => scene.load.image(BACKGROUND_KEY, BACKGROUND_ASSETS.daySea);
 
-/** Painted backdrop fixed to the screen; it keeps its size while the camera zooms out. */
+/**
+ * Sky, horizon and sea backdrop. The camera background colour (`BACKGROUND_COLOR`) and clouds stay
+ * with each lane camera vertically while the painted horizon, sea and ripples stay anchored to the world
+ * bottom and scroll down off-screen as a tower rises.
+ */
 export class BackgroundRenderer {
-  private layer: Phaser.GameObjects.Container;
   private image: Phaser.GameObjects.Image;
   private ripples: SeaRipples;
   private clouds: DriftingClouds;
@@ -38,13 +40,15 @@ export class BackgroundRenderer {
 
   constructor(private scene: Phaser.Scene) {
     scene.cameras.main.setBackgroundColor(BACKGROUND_COLOR);
-    this.layer = scene.add.container(0, 0).setScrollFactor(0);
+    // Added directly to the scene (not a container) so per-axis scrollFactor works independently per camera.
     this.image = scene.add.image(0, HORIZON_Y, BACKGROUND_KEY)
       .setOrigin(0.5, HORIZON)
-      .setScrollFactor(0);
-    this.clouds = new DriftingClouds(scene, CLOUD_COUNT, CLOUD_TOP, CLOUD_BOTTOM);
+      .setScrollFactor(1, 1)
+      .setDepth(0);
     this.ripples = new SeaRipples(scene);
-    this.layer.add([this.image, ...this.clouds.images, this.ripples.graphics]);
+    this.ripples.graphics.setDepth(1);
+    this.clouds = new DriftingClouds(scene, CLOUD_COUNT, CLOUD_TOP, CLOUD_BOTTOM);
+    for (const cloud of this.clouds.images) cloud.setDepth(2);
     this.layout();
   }
 
@@ -59,7 +63,6 @@ export class BackgroundRenderer {
 
   update(time: number) {
     if (this.scene.scale.width !== this.viewWidth) this.layout();
-    cancelZoom(this.layer, this.scene.cameras.main);
     this.clouds.update(Math.min(time - this.lastTime, 100) / 1000);
     this.lastTime = time;
     // The ripples sit on the painted sea between the horizon and where the front water covers it at rest.
