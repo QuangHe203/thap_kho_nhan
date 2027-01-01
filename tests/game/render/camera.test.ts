@@ -7,10 +7,16 @@ import {
   dampCameraHeight,
   finishLineAlpha,
   targetCameraHeight,
+  targetMatchCameraHeight,
   viewportTopWorldY,
 } from '../../../src/game/render/camera';
 
 describe('camera tracking', () => {
+  it('tracks the tallest active tower and returns zero for no towers', () => {
+    expect(targetMatchCameraHeight([4, 12])).toBe(12);
+    expect(targetMatchCameraHeight([])).toBe(0);
+  });
+
   it('follows the tower height upward and downward, clamped at ground level', () => {
     expect(targetCameraHeight(0)).toBe(0);
     expect(targetCameraHeight(-2)).toBe(0);
