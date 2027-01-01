@@ -89,7 +89,7 @@ export class WizardRenderer {
     for (const cam of this.scene.cameras.cameras) cam.shake(90, 0.0025);
   }
 
-  /** Keeps the mage alongside the tower top as the lane camera moves up and down. */
+  /** Keeps the mage alongside the tower top as the shared camera moves up and down. */
   followHeight(cameraHeightCells: number) {
     this.cameraHeight = Math.max(0, cameraHeightCells);
     this.towerY = HOME.y - this.cameraHeight * G.cell;

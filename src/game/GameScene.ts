@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { BACKGROUND_COLOR, BackgroundRenderer, loadBackground } from './render/background';
+import { BackgroundRenderer, loadBackground } from './render/background';
 import { Board } from './render/board';
-import { LANE_WIDTH } from './render/lanes';
+import { cameraScrollY, dampCameraHeight, targetMatchCameraHeight } from './render/camera';
 import { WaterRenderer } from './render/water';
 import type { Command, TowerView } from './types';
 
@@ -17,13 +17,13 @@ export interface MatchSource {
   send(commands: Command[]): void;
 }
 
-/** Sends this tab's commands and draws every tower of the match, one independent camera per lane. */
+/** Sends this tab's commands and draws every tower of the match with one shared camera. */
 export class GameScene extends Phaser.Scene {
   private background!: BackgroundRenderer;
   private water!: WaterRenderer;
   private boards: Board[] = [];
-  private laneCameras: Phaser.Cameras.Scene2D.Camera[] = [];
   private boardsMatch = -1;
+  private cameraHeight = 0;
 
   // Field names must not clash with Phaser.Scene's own `input` and `events`.
   constructor(private feed: MatchSource, private commands: CommandSource, private hud: Hud) {
@@ -45,33 +45,27 @@ export class GameScene extends Phaser.Scene {
     if (commands.length > 0 && this.feed.canControl()) this.feed.send(commands);
     const towers = this.feed.towers();
     this.syncBoards(towers);
+    this.cameraHeight = towers.length === 0
+      ? 0
+      : dampCameraHeight(this.cameraHeight, targetMatchCameraHeight(towers.map(tower => tower.snapshot.height)), delta);
+    this.cameras.main.setViewport(0, 0, this.scale.width, this.scale.height);
+    this.cameras.main.setScroll(0, cameraScrollY(this.cameraHeight));
     this.background.update(time);
     towers.forEach((tower, i) =>
-      this.boards[i].draw(tower, i, towers.length, this.scale.width, this.scale.height, time, delta)
+      this.boards[i].draw(tower, i, towers.length, this.scale.width, this.cameraHeight, time, delta)
     );
     this.water.update(time);
     this.hud.renderHud(towers);
   }
 
-  /** Boards and lane cameras are created when a match starts and dropped once the room is back to waiting. */
+  /** Boards are created when a match starts and dropped once the room is back to waiting. */
   private syncBoards(towers: TowerView[]) {
     if (this.boardsMatch === this.feed.match && this.boards.length === towers.length) return;
-    this.laneCameras.forEach(camera => this.cameras.remove(camera));
-    this.laneCameras = [];
     this.boards.forEach(board => board.destroy());
     this.boards = towers.map(tower => {
-      const camera = this.cameras.add(0, 0, LANE_WIDTH, this.scale.height).setBackgroundColor(BACKGROUND_COLOR);
-      this.laneCameras.push(camera);
-      return new Board(this, tower, camera);
+      return new Board(this, tower, this.cameras.main);
     });
-    // Lane cameras cover the entire canvas during a match, so hide the lobby camera to avoid mismatched margins.
-    this.cameras.main.setVisible(this.boards.length === 0);
-    for (const board of this.boards) this.cameras.main.ignore(board.objects);
-    this.laneCameras.forEach((camera, i) => {
-      this.boards.forEach((board, j) => {
-        if (i !== j) camera.ignore(board.objects);
-      });
-    });
+    this.cameras.main.setVisible(true);
     this.boardsMatch = this.feed.match;
     this.commands.clear();
   }

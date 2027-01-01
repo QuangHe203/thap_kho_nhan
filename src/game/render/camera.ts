@@ -18,7 +18,11 @@ export function cameraViewport(index: number, count: number, screenWidth: number
  */
 export const targetCameraHeight = (towerHeightCells: number) => Math.max(0, towerHeightCells);
 
-/** Screen-space scrollY (px) for a lane camera at `cameraHeightCells`. Negative moves the camera up. */
+/** The shared tracking target for all towers, clamped to ground level. */
+export const targetMatchCameraHeight = (heights: readonly number[]) =>
+  heights.reduce((tallest, height) => Math.max(tallest, height), 0);
+
+/** Screen-space scrollY (px) for a camera at `cameraHeightCells`. Negative moves the camera up. */
 export const cameraScrollY = (cameraHeightCells: number) => -cameraHeightCells * G.cell * BOARD_SCALE;
 
 /** Smoothly eases `current` toward `target` with frame-rate-independent exponential damping. */
@@ -38,6 +42,6 @@ export function finishLineAlpha(cameraHeightCells: number): number {
   return (FINISH_LINE.revealDistance - distancePx) / FINISH_LINE.fadeRange;
 }
 
-/** World Y coordinate of the top edge of a lane camera viewport at `cameraHeightCells`. */
+/** World Y coordinate of the top edge of the camera viewport at `cameraHeightCells`. */
 export const viewportTopWorldY = (cameraHeightCells: number) =>
   G.platformY - G.platformScreenY / BOARD_SCALE - cameraHeightCells * G.cell;

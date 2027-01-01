@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { TowerView } from '../types';
-import { cameraScrollY, cameraViewport, dampCameraHeight, targetCameraHeight } from './camera';
+import { cameraViewport } from './camera';
 import { DustRenderer } from './dust';
 import { HeartsRenderer } from './hearts';
 import { BOARD_SCALE, laneLeft, laneOf, placeBoard } from './lanes';
@@ -27,9 +27,8 @@ export class Board {
   private actions: number;
   private casts: number;
   private giantCasts: number;
-  private camHeight = 0;
 
-  constructor(scene: Phaser.Scene, first: TowerView, private camera: Phaser.Cameras.Scene2D.Camera) {
+  constructor(scene: Phaser.Scene, first: TowerView, camera: Phaser.Cameras.Scene2D.Camera) {
     this.board = scene.add.container().setDepth(BOARD_DEPTH);
     this.world = new WorldRenderer(scene, this.board);
     this.wizard = new WizardRenderer(scene, this.board, camera, first.local);
@@ -43,12 +42,7 @@ export class Board {
     this.giantCasts = first.giantCasts;
   }
 
-  /** Root display objects owned by this board, used to configure per-lane camera ignore lists. */
-  get objects(): Phaser.GameObjects.GameObject[] {
-    return [this.board, this.screen];
-  }
-
-  draw(tower: TowerView, index: number, count: number, screenWidth: number, screenHeight: number, time: number, delta: number) {
+  draw(tower: TowerView, index: number, count: number, screenWidth: number, cameraHeight: number, time: number, delta: number) {
     const { world, snapshot } = tower;
     if (tower.actions > this.actions) this.wizard.cast();
     if (tower.casts > this.casts) this.wizard.castTreeMagic();
@@ -57,14 +51,11 @@ export class Board {
     this.casts = tower.casts;
     this.giantCasts = tower.giantCasts;
 
-    this.camHeight = dampCameraHeight(this.camHeight, targetCameraHeight(snapshot.height), delta);
     const lane = laneOf(index, count);
     const boardScreenLeft = laneLeft(screenWidth, lane);
     const viewport = cameraViewport(index, count, screenWidth);
-    this.camera.setViewport(viewport.x, 0, viewport.width, screenHeight);
-    this.camera.setScroll(viewport.x, cameraScrollY(this.camHeight));
 
-    this.wizard.followHeight(this.camHeight);
+    this.wizard.followHeight(cameraHeight);
     placeBoard(this.board, screenWidth, lane);
     // A tower out of lives stays solid so its turn to stone shows; one whose player left is faded.
     this.board.setAlpha(tower.eliminated && snapshot.lives > 0 ? 0.45 : 1);
@@ -75,11 +66,11 @@ export class Board {
       left: (viewport.x - boardScreenLeft) / BOARD_SCALE,
       right: (viewport.x + viewport.width - boardScreenLeft) / BOARD_SCALE,
     };
-    this.world.draw(world, this.camHeight, finishSpan);
+    this.world.draw(world, cameraHeight, finishSpan);
     this.dust.update(world.impact, delta);
     const live = !tower.eliminated && (snapshot.state === 'READY' || snapshot.state === 'PLAYING');
-    // Offset within the viewport so the "next" box stays anchored to the top-right corner of the player's lane.
-    this.preview.draw(live ? world.next : null, world.nextHasVines, boardScreenLeft - viewport.x);
+    // Place the "next" box in full-canvas screen coordinates at the top-right of the player's lane.
+    this.preview.draw(live ? world.next : null, world.nextHasVines, boardScreenLeft);
   }
 
   destroy() {
