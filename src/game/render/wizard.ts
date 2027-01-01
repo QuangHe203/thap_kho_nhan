@@ -3,7 +3,7 @@ import { GAME as G, TREE_MAGIC as T } from '../config';
 import { viewportTopWorldY } from './camera';
 import { BOARD_SCALE } from './lanes';
 
-type Point = { x: number; y: number };
+interface Point { x: number; y: number }
 
 /** World pixels per unit of the 320x360 drawing; the board's scale-up is undone so the mage keeps its screen size. */
 const SCALE = 0.7 / 3 / BOARD_SCALE;
@@ -86,7 +86,7 @@ export class WizardRenderer {
   castGiantSpell() {
     this.cast();
     this.beamLeft = BEAM_MS;
-    for (const cam of this.scene.cameras.cameras) cam.shake(90, 0.0025);
+    for (const cam of this.scene.cameras.cameras) {cam.shake(90, 0.0025);}
   }
 
   /** Keeps the mage alongside the tower top as the shared camera moves up and down. */
@@ -119,7 +119,7 @@ export class WizardRenderer {
 
   private updateBeam(tip: Point, delta: number) {
     this.beamLeft = Math.max(0, this.beamLeft - delta);
-    if (this.beamLeft <= 0) return;
+    if (this.beamLeft <= 0) {return;}
     const elapsed = BEAM_MS - this.beamLeft;
     const fade = Math.min(1, this.beamLeft / BEAM_FADE_MS);
     const skyY = viewportTopWorldY(this.cameraHeight) - 40;
@@ -136,13 +136,13 @@ export class WizardRenderer {
   }
 
   private updateBolt(tip: Point, target: Point | null, delta: number) {
-    if (target) this.boltTarget = target;
+    if (target) {this.boltTarget = target;}
     const wasFlying = BOLT_MS - this.boltLeft < T.boltTime * 1000;
     this.boltLeft = Math.max(0, this.boltLeft - delta);
-    if (this.boltLeft <= 0 || !this.boltTarget) return;
+    if (this.boltLeft <= 0 || !this.boltTarget) {return;}
     const elapsed = BOLT_MS - this.boltLeft;
     const reach = Math.min(1, elapsed / (T.boltTime * 1000));
-    if (wasFlying && reach >= 1 && this.shakes) this.camera.shake(90, 0.0025);
+    if (wasFlying && reach >= 1 && this.shakes) {this.camera.shake(90, 0.0025);}
     const fade = Math.min(1, this.boltLeft / 160);
     this.boltJitter -= delta;
     if (this.boltJitter <= 0) {
@@ -159,11 +159,11 @@ export class WizardRenderer {
       g.lineStyle(w * 0.6, 0xffffff, a).strokePoints(pts);
     };
     stroke(path, 4);
-    if (reach >= 1) for (const fork of this.boltForks) stroke(fork, 2);
+    if (reach >= 1) {for (const fork of this.boltForks) {stroke(fork, 2);}}
     // Wand tip burst.
     g.fillStyle(0x7dff5a, 0.45 * a).fillCircle(tip.x, tip.y, 9 + 4 * fade);
     g.fillStyle(0xffffff, a).fillCircle(tip.x, tip.y, 3.5);
-    if (reach < 1) return;
+    if (reach < 1) {return;}
     // Impact: white flash, expanding shockwave and sparks flying out.
     const impact = Math.min(1, (elapsed - T.boltTime * 1000) / (BOLT_MS - T.boltTime * 1000));
     g.fillStyle(0xffffff, 0.9 * (1 - impact)).fillCircle(end.x, end.y, 10 * (1 - impact) + 3);
@@ -179,7 +179,7 @@ export class WizardRenderer {
 
   private drawFlash(tip: Point, flash: number) {
     const g = this.magic.clear();
-    if (flash <= 0) return;
+    if (flash <= 0) {return;}
     g.fillStyle(0x5ce1ff, 0.35 * flash).fillCircle(tip.x, tip.y, 3 + flash * 2);
     g.fillStyle(0xc4f7ff, 0.5 * flash).fillCircle(tip.x, tip.y, 4 + flash * 3);
     sparkle(g, tip.x, tip.y, 1.5 + flash * 2, flash);
@@ -238,7 +238,7 @@ function circle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, 
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
-  if (stroke) ctx.stroke();
+  if (stroke) {ctx.stroke();}
 }
 
 function cloudPath(ctx: CanvasRenderingContext2D) {
@@ -264,7 +264,7 @@ function mouthPath(ctx: CanvasRenderingContext2D) {
 
 /** Port of SRS/wizz.js: draws the 320x360 cloud mage into a canvas texture. */
 function createCloudMageTexture(scene: Phaser.Scene) {
-  if (scene.textures.exists(TEXTURE_KEY)) return;
+  if (scene.textures.exists(TEXTURE_KEY)) {return;}
   const tex = scene.textures.createCanvas(TEXTURE_KEY, 320 * RESOLUTION, 360 * RESOLUTION)!;
   const ctx = tex.getContext();
   ctx.scale(RESOLUTION, RESOLUTION);

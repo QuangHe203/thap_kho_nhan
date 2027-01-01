@@ -1,4 +1,4 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import type { TowerView } from '../types';
 import { cameraViewport } from './camera';
 import { DustRenderer } from './dust';
@@ -44,9 +44,9 @@ export class Board {
 
   draw(tower: TowerView, index: number, count: number, screenWidth: number, cameraHeight: number, time: number, delta: number) {
     const { world, snapshot } = tower;
-    if (tower.actions > this.actions) this.wizard.cast();
-    if (tower.casts > this.casts) this.wizard.castTreeMagic();
-    if (tower.giantCasts > this.giantCasts) this.wizard.castGiantSpell();
+    if (tower.actions > this.actions) {this.wizard.cast();}
+    if (tower.casts > this.casts) {this.wizard.castTreeMagic();}
+    if (tower.giantCasts > this.giantCasts) {this.wizard.castGiantSpell();}
     this.actions = tower.actions;
     this.casts = tower.casts;
     this.giantCasts = tower.giantCasts;

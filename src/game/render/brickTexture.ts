@@ -89,7 +89,7 @@ export function brickTexture(scene: Phaser.Scene, kind: Kind, cells: readonly Ce
   const norm = cells.map(([x, y]) => [x - minX, y - minY] as Pt);
   const key = `brick-${stone ? 'stone-' : ''}${kind}-${norm.map(p => p.join(',')).sort().join(';')}`;
   const known = cache.get(key);
-  if (known && scene.textures.exists(key)) return { ...known, minX, minY };
+  if (known && scene.textures.exists(key)) {return { ...known, minX, minY };}
 
   const { grid, crack } = orient(kind, norm);
   const width = grid[0].length * BRICK_RES + PAD * 2, height = grid.length * BRICK_RES + PAD * 2;
@@ -109,7 +109,7 @@ function orient(kind: Kind, cells: Pt[]): { grid: Grid; crack: Pt[] } {
   let { grid, crack } = SAMPLE[kind];
   for (let turn = 0; turn < 4; turn++) {
     const have = grid.flatMap((row, r) => row.flatMap((v, c) => v ? [`${c},${r}`] : [])).sort().join(';');
-    if (have === want) return { grid, crack };
+    if (have === want) {return { grid, crack };}
     const h = grid.length;
     grid = grid[0].map((_, c) => grid.map((_, r) => grid[h - 1 - r][c]));
     crack = crack.map(([x, y]) => [h - y, x]);
@@ -129,11 +129,11 @@ function corners(grid: Grid): Corner[] {
   const next = new Map<string, Pt>();
   const edge = (a: number, b: number, c: number, d: number) => next.set(`${a},${b}`, [c, d]);
   grid.forEach((row, r) => row.forEach((v, c) => {
-    if (!v) return;
-    if (!has(r - 1, c)) edge(c, r, c + 1, r);
-    if (!has(r, c + 1)) edge(c + 1, r, c + 1, r + 1);
-    if (!has(r + 1, c)) edge(c + 1, r + 1, c, r + 1);
-    if (!has(r, c - 1)) edge(c, r + 1, c, r);
+    if (!v) {return;}
+    if (!has(r - 1, c)) {edge(c, r, c + 1, r);}
+    if (!has(r, c + 1)) {edge(c + 1, r, c + 1, r + 1);}
+    if (!has(r + 1, c)) {edge(c + 1, r + 1, c, r + 1);}
+    if (!has(r, c - 1)) {edge(c, r + 1, c, r);}
   }));
   const start = next.keys().next().value as string;
   const loop: Pt[] = [];
@@ -226,8 +226,8 @@ function paint(ctx: CanvasRenderingContext2D, grid: Grid, crack: Pt[], S: number
       x += bw;
     }
   }
-  if (look.stone) weather(ctx, S, pad, W, H, rnd);
-  else scratch(ctx, S, pad, W, H, rnd);
+  if (look.stone) {weather(ctx, S, pad, W, H, rnd);}
+  else {scratch(ctx, S, pad, W, H, rnd);}
   ctx.restore();
 
   if (look.stone) {
@@ -251,7 +251,7 @@ function paint(ctx: CanvasRenderingContext2D, grid: Grid, crack: Pt[], S: number
   band(panel, -S * 0.02, -S * 0.02, look.lipLight);
   stroke(panel, look.lip, S * look.lipWidth);
 
-  if (crack.length < 2) return;
+  if (crack.length < 2) {return;}
 
   // 5. Jagged crack across the frame
   const base = crack.map(([x, y]) => [pad + x * S, pad + y * S] as Pt);
@@ -358,7 +358,7 @@ export class BrickLayer {
 
   begin() { this.used = 0; }
 
-  end() { for (let i = this.used; i < this.pool.length; i++) this.pool[i].setVisible(false); }
+  end() { for (let i = this.used; i < this.pool.length; i++) {this.pool[i].setVisible(false);} }
 
   /** Upright piece whose cells' top-left corners are at x + cx * size, y + cy * size. */
   upright(kind: Kind, cells: readonly Cell[], x: number, y: number, size: number) {

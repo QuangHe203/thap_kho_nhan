@@ -22,14 +22,14 @@ class MatterPiece implements PieceBody {
   spin() { return Body.getAngularSpeed(this.group.body); }
   capFallSpeed(max: number) {
     const body = this.group.body, v = Body.getVelocity(body);
-    if (v.y > max) Body.setVelocity(body, { x: v.x, y: max });
+    if (v.y > max) {Body.setVelocity(body, { x: v.x, y: max });}
   }
   /** The group's body leaves the world once all its pieces are removed. */
   remove() {
-    if (this.removed) return;
+    if (this.removed) {return;}
     this.removed = true;
     this.group.members.delete(this);
-    if (this.group.members.size === 0) this.world.removeGroup(this.group);
+    if (this.group.members.size === 0) {this.world.removeGroup(this.group);}
   }
 }
 
@@ -60,22 +60,22 @@ export class MatterWorld implements PhysicsWorld {
   }
 
   step(ms: number) {
-    for (let i = 0; i < P.substeps; i++) Engine.update(this.engine, ms / P.substeps);
+    for (let i = 0; i < P.substeps; i++) {Engine.update(this.engine, ms / P.substeps);}
   }
 
   contacts(): [PieceBody, PieceBody][] {
     const found: [PieceBody, PieceBody][] = [];
     for (const pair of this.engine.pairs.list as Matter.Pair[]) {
-      if (!pair.isActive) continue;
+      if (!pair.isActive) {continue;}
       const a = this.owners.get(pair.bodyA), b = this.owners.get(pair.bodyB);
-      if (a && b && a !== b && !a.removed && !b.removed) found.push([a, b]);
+      if (a && b && a !== b && !a.removed && !b.removed) {found.push([a, b]);}
     }
     return found;
   }
 
   bind(a: PieceBody, b: PieceBody) {
     const keep = (a as MatterPiece).group, other = (b as MatterPiece).group;
-    if (keep === other) return;
+    if (keep === other) {return;}
     const old = [keep.body, other.body];
     const mass = old.reduce((sum, body) => sum + body.mass, 0);
     const velocity = old.reduce((sum, body) => {

@@ -37,8 +37,8 @@ export function dampCameraHeight(current: number, target: number, deltaMs: numbe
  */
 export function finishLineAlpha(cameraHeightCells: number): number {
   const distancePx = (G.targetHeight - cameraHeightCells) * G.cell;
-  if (distancePx >= FINISH_LINE.revealDistance) return 0;
-  if (distancePx <= FINISH_LINE.revealDistance - FINISH_LINE.fadeRange) return 1;
+  if (distancePx >= FINISH_LINE.revealDistance) {return 0;}
+  if (distancePx <= FINISH_LINE.revealDistance - FINISH_LINE.fadeRange) {return 1;}
   return (FINISH_LINE.revealDistance - distancePx) / FINISH_LINE.fadeRange;
 }
 

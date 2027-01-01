@@ -13,7 +13,7 @@ describe('MatterWorld landing stability', () => {
     world.addPlatform(GAME.boardWidth / 2, top + 8, GAME.platformCells * C, 16);
     return world;
   };
-  const run = (world: MatterWorld, steps: number) => { for (let i = 0; i < steps; i++) world.step(PHYSICS.step); };
+  const run = (world: MatterWorld, steps: number) => { for (let i = 0; i < steps; i++) {world.step(PHYSICS.step);} };
   const tilt = (piece: PieceBody) => {
     const [a, b] = piece.outlines()[0];
     return Math.abs(Math.atan2(b.y - a.y, b.x - a.x));
@@ -51,7 +51,7 @@ describe('MatterWorld landing stability', () => {
     const base = overhang(world, -6);
     run(world, 180);
     for (let level = 1; level <= 2; level++)
-      world.addPiece([{ x: platformLeft + 6 - 1.5 * C, y: top - C / 2 - level * C }], C);
+      {world.addPiece([{ x: platformLeft + 6 - 1.5 * C, y: top - C / 2 - level * C }], C);}
     run(world, 600);
 
     expect(base.y).toBeGreaterThan(GAME.islandY);

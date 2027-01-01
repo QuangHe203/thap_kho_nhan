@@ -42,7 +42,7 @@ export class GameScene extends Phaser.Scene {
   update(time: number, delta: number) {
     // The server runs the simulation; keys only turn into commands while this player's tower is in play.
     const commands = this.commands.poll(delta / 1000);
-    if (commands.length > 0 && this.feed.canControl()) this.feed.send(commands);
+    if (commands.length > 0 && this.feed.canControl()) {this.feed.send(commands);}
     const towers = this.feed.towers();
     this.syncBoards(towers);
     this.cameraHeight = towers.length === 0
@@ -60,7 +60,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Boards are created when a match starts and dropped once the room is back to waiting. */
   private syncBoards(towers: TowerView[]) {
-    if (this.boardsMatch === this.feed.match && this.boards.length === towers.length) return;
+    if (this.boardsMatch === this.feed.match && this.boards.length === towers.length) {return;}
     this.boards.forEach(board => board.destroy());
     this.boards = towers.map(tower => {
       return new Board(this, tower, this.cameras.main);

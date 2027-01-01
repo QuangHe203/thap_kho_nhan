@@ -18,7 +18,7 @@ class FakeTower implements MatchTower {
   spellsCleared = false;
   clearSpells() { this.spellsCleared = true; }
   input() {}
-  step() { if (this.stoneSteps > 0) this.stoneSteps--; }
+  step() { if (this.stoneSteps > 0) {this.stoneSteps--;} }
   frame() { return { playerId: this.playerId } as TowerFrame; }
 }
 
@@ -118,7 +118,7 @@ describe('Room', () => {
   const match = (players: number) => {
     const context = setup();
     const ids = Array.from({ length: players }, () => context.room.join()!.playerId);
-    for (const id of ids) context.room.setReady(id, true);
+    for (const id of ids) {context.room.setReady(id, true);}
     return { ...context, ids };
   };
 

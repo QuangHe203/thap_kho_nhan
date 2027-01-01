@@ -13,8 +13,8 @@ const rootAndEnlarge = () => new SpellSlots(() => 0);
 
 function startSimulation(slots = rootAndEnlarge()) {
   const simulation = new Simulation(new MatterWorld(), new SevenBag(seededRandom(42)), new SpellBook(), slots);
-  for (let i = 0; i < 60 && !simulation.active; i++) simulation.step();
-  if (!simulation.active) throw new Error('Expected an active piece after the ready countdown');
+  for (let i = 0; i < 60 && !simulation.active; i++) {simulation.step();}
+  if (!simulation.active) {throw new Error('Expected an active piece after the ready countdown');}
   return simulation;
 }
 
@@ -55,10 +55,10 @@ describe('active piece falling', () => {
     simulation.dispatch('MOVE_LEFT');
     expect(active.x).toBe(startX);
 
-    for (let i = 0; i < 60 && simulation.active; i++) simulation.step();
+    for (let i = 0; i < 60 && simulation.active; i++) {simulation.step();}
     expect(simulation.impact).toMatchObject({ id: 1, speed: G.hardDropSpeed });
     expect(simulation.impact!.y).toBeCloseTo(G.platformY);
-    for (let i = 0; i < 90; i++) simulation.step();
+    for (let i = 0; i < 90; i++) {simulation.step();}
     expect(simulation.impact!.id).toBe(1);
     expect(Math.max(...simulation.pieces[0].body.outlines().flat().map(v => v.y))).toBeCloseTo(G.platformY, 0);
   });
@@ -66,7 +66,7 @@ describe('active piece falling', () => {
   it('blocks a move that would push the piece into the tower', () => {
     const simulation = startSimulation();
     simulation.dispatch('DROP_PIECE');
-    for (let i = 0; i < 180 && (simulation.pieces.length < 1 || !simulation.active); i++) simulation.step();
+    for (let i = 0; i < 180 && (simulation.pieces.length < 1 || !simulation.active); i++) {simulation.step();}
     const tower = simulation.pieces[0].body.outlines().flat();
     const right = Math.max(...tower.map(v => v.x)), top = Math.min(...tower.map(v => v.y));
     const active = simulation.active!;
@@ -85,7 +85,7 @@ describe('active piece falling', () => {
     simulation.active!.x = G.boardWidth;
     simulation.dispatch('DROP_PIECE');
 
-    for (let i = 0; i < 180 && simulation.snapshot().lives === G.maxLost; i++) simulation.step();
+    for (let i = 0; i < 180 && simulation.snapshot().lives === G.maxLost; i++) {simulation.step();}
 
     expect(simulation.snapshot().lives).toBe(G.maxLost - 1);
     expect(simulation.impact).toBeNull();
@@ -111,14 +111,14 @@ describe('running out of lives', () => {
     const simulation = startSimulation();
     for (let n = 0; n < 2; n++) {
       simulation.dispatch('DROP_PIECE');
-      for (let i = 0; i < 180 && (simulation.pieces.length <= n || !simulation.active); i++) simulation.step();
+      for (let i = 0; i < 180 && (simulation.pieces.length <= n || !simulation.active); i++) {simulation.step();}
     }
     const [lower, upper] = simulation.pieces;
     simulation.pieces.push(fallenPiece(), fallenPiece(), fallenPiece());
     simulation.step();
     const frozen = simulation.pieces.map(p => p.body.outlines());
     const stoneAfter = (seconds: number) => {
-      for (let i = 0; i < Math.round(seconds * 60); i++) simulation.step();
+      for (let i = 0; i < Math.round(seconds * 60); i++) {simulation.step();}
       return [lower.stone, upper.stone];
     };
 
@@ -138,14 +138,14 @@ describe('giant spell', () => {
   };
   const nextPiece = (simulation: Simulation) => {
     simulation.dispatch('DROP_PIECE');
-    for (let i = 0; i < 600 && (simulation.active?.hardDrop ?? true); i++) simulation.step();
+    for (let i = 0; i < 600 && (simulation.active?.hardDrop ?? true); i++) {simulation.step();}
     return simulation.active!;
   };
   const pair = () => {
     const spells = new SpellBook();
     const make = () => new Simulation(new MatterWorld(), new SevenBag(seededRandom(42)), spells, rootAndEnlarge());
     const a = make(), b = make();
-    for (const s of [a, b]) for (let i = 0; i < 60 && !s.active; i++) s.step();
+    for (const s of [a, b]) {for (let i = 0; i < 60 && !s.active; i++) {s.step();}}
     return { a, b };
   };
 

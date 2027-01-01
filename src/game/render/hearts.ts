@@ -44,7 +44,7 @@ export class HeartsRenderer {
 }
 
 function createTextures(scene: Phaser.Scene) {
-  if (scene.textures.exists(HEART)) return;
+  if (scene.textures.exists(HEART)) {return;}
   const texture = (key: string, paint: (ctx: CanvasRenderingContext2D) => void) => {
     const tex = scene.textures.createCanvas(key, RES, RES)!;
     const ctx = tex.getContext();

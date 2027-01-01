@@ -31,5 +31,5 @@ addEventListener('resize', () => game.scale.setGameSize(viewWidth(), GAME.height
 
 // Closing the socket on the way out lets the server tell a refresh from a duplicated tab straight away.
 addEventListener('pagehide', () => client.close());
-addEventListener('pageshow', e => { if (e.persisted) client.connect(); });
+addEventListener('pageshow', e => { if (e.persisted) {client.connect();} });
 client.connect();

@@ -59,18 +59,18 @@ export class ServerTower implements MatchTower {
   clearSpells() { this.simulation.clearSpells(); }
 
   input(commands: readonly Command[]) {
-    if (this.frozen) return;
+    if (this.frozen) {return;}
     this.queue.push(...commands.slice(0, MAX_QUEUED - this.queue.length));
   }
 
   step() {
-    if (this.frozen) return;
+    if (this.frozen) {return;}
     const sim = this.simulation, commands = this.queue.splice(0);
     // Moving the piece in hand flashes the wand, and so does tree magic; a spell key that casts nothing does not.
     const moved = sim.active && commands.some(command => command !== 'SOFT_DROP' && !command.startsWith('CAST_'));
     const treeCasts = sim.treeCasts;
-    for (const command of commands) sim.dispatch(command);
-    if (moved || sim.treeCasts > treeCasts) this.actions++;
+    for (const command of commands) {sim.dispatch(command);}
+    if (moved || sim.treeCasts > treeCasts) {this.actions++;}
     sim.step();
   }
 

@@ -47,16 +47,16 @@ export class Simulation {
   }
 
   togglePause() {
-    if (this.state === 'PLAYING') this.state = 'PAUSED';
-    else if (this.state === 'PAUSED') this.state = 'PLAYING';
+    if (this.state === 'PLAYING') {this.state = 'PAUSED';}
+    else if (this.state === 'PAUSED') {this.state = 'PLAYING';}
   }
 
   dispatch(command: Command) {
     const a = this.active;
-    if (this.state !== 'PLAYING' || !a) return;
-    if (command === 'DROP_PIECE') return this.drop(a);
-    if (command === 'MOVE_LEFT') a.x -= G.moveStep;
-    else if (command === 'MOVE_RIGHT') a.x += G.moveStep;
+    if (this.state !== 'PLAYING' || !a) {return;}
+    if (command === 'DROP_PIECE') {return this.drop(a);}
+    if (command === 'MOVE_LEFT') {a.x -= G.moveStep;}
+    else if (command === 'MOVE_RIGHT') {a.x += G.moveStep;}
     else {
       const cw = command === 'ROTATE_CLOCKWISE';
       // Rotate each cell's centre, then convert back to its top-left corner.
@@ -84,19 +84,19 @@ export class Simulation {
       if ((this.ready -= dt) <= 0) { this.state = 'PLAYING'; this.spawn(); }
       return;
     }
-    if (this.state !== 'PLAYING') return;
+    if (this.state !== 'PLAYING') {return;}
     this.time += dt;
     Engine.update(this.engine, P.step);
 
     for (const p of [...this.pieces]) {
       p.age += dt;
       const v = Body.getVelocity(p.body);
-      if (v.y > P.maxSpeed) Body.setVelocity(p.body, { x: v.x, y: P.maxSpeed });
+      if (v.y > P.maxSpeed) {Body.setVelocity(p.body, { x: v.x, y: P.maxSpeed });}
       if (p.body.position.y > G.platformY + 160) { // lost: removed, so counted once
         Composite.remove(this.engine.world, p.body);
         this.pieces.splice(this.pieces.indexOf(p), 1);
-        if (p.landed) this.placed--;
-        if (p === this.falling) this.falling = null;
+        if (p.landed) {this.placed--;}
+        if (p === this.falling) {this.falling = null;}
         this.lost++;
         continue;
       }
@@ -114,7 +114,7 @@ export class Simulation {
     this.hold = reached ? this.hold + dt : 0;
     if (this.hold >= G.holdToWin) { this.state = 'VICTORY'; this.active = null; return; }
 
-    if (!this.active && !this.falling) this.spawn();
+    if (!this.active && !this.falling) {this.spawn();}
   }
 
   snapshot(): Snapshot {
