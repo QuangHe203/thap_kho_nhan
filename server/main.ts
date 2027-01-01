@@ -19,8 +19,8 @@ const http = createServer(async (req, res) => {
   try {
     const path = decodeURIComponent(new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`).pathname);
     const file = normalize(join(ROOT, path === '/' ? 'index.html' : path));
-    if (!file.startsWith(ROOT + sep)) return void res.writeHead(403).end();
-    if (!(await stat(file)).isFile()) throw new Error('not a file');
+    if (!file.startsWith(ROOT + sep)) {return void res.writeHead(403).end();}
+    if (!(await stat(file)).isFile()) {throw new Error('not a file');}
     res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
     createReadStream(file).pipe(res);
   } catch {

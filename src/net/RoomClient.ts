@@ -22,16 +22,16 @@ export class RoomClient {
 
   connect() {
     clearTimeout(this.retryTimer);
-    if (this.ws) return;
+    if (this.ws) {return;}
     this.setStatus('connecting');
     const ws = new WebSocket(this.url);
     this.ws = ws;
     ws.onopen = () => this.send({ t: 'hello', ...this.session() });
     ws.onmessage = e => this.receive(JSON.parse(e.data as string) as ServerMessage);
     ws.onclose = () => {
-      if (this.ws !== ws) return;
+      if (this.ws !== ws) {return;}
       this.ws = null;
-      if (this.status === 'rejected' || this.status === 'left') return;
+      if (this.status === 'rejected' || this.status === 'left') {return;}
       this.setStatus('offline');
       this.retryTimer = setTimeout(() => this.connect(), Math.min(MAX_RETRY_MS, 500 * 2 ** this.retries++));
     };
@@ -81,11 +81,11 @@ export class RoomClient {
   }
 
   private send(message: ClientMessage) {
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(message));
+    if (this.ws?.readyState === WebSocket.OPEN) {this.ws.send(JSON.stringify(message));}
   }
 
   private setStatus(status: ConnectionStatus) {
-    if (status === this.status) return;
+    if (status === this.status) {return;}
     this.status = status;
     this.events.emit('status', status);
   }

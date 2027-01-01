@@ -24,17 +24,17 @@ export function attachGameServer(http: Server, options: RoomOptions = {}): GameS
   const sockets = new Map<string, WebSocket>();
 
   const onUpgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
-    if (new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`).pathname !== WS_PATH) return;
+    if (new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`).pathname !== WS_PATH) {return;}
     wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req));
   };
   http.on('upgrade', onUpgrade);
 
   const send = (ws: WebSocket, message: ServerMessage | string) => {
-    if (ws.readyState === WebSocket.OPEN) ws.send(typeof message === 'string' ? message : JSON.stringify(message));
+    if (ws.readyState === WebSocket.OPEN) {ws.send(typeof message === 'string' ? message : JSON.stringify(message));}
   };
   const broadcast = (message: ServerMessage) => {
     const data = JSON.stringify(message);
-    for (const ws of sockets.values()) send(ws, data);
+    for (const ws of sockets.values()) {send(ws, data);}
   };
 
   const bind = (ws: WebSocket, connection: Connection, { playerId, token }: Credentials) => {
@@ -43,7 +43,7 @@ export function attachGameServer(http: Server, options: RoomOptions = {}): GameS
     send(ws, { t: 'welcome', playerId, token });
     send(ws, { t: 'room', room: room.view() });
     const frame = room.frame();
-    if (frame) send(ws, { t: 'frame', frame });
+    if (frame) {send(ws, { t: 'frame', frame });}
   };
 
   /**
@@ -51,14 +51,14 @@ export function attachGameServer(http: Server, options: RoomOptions = {}): GameS
    * the same sessionStorage while the original is still connected, so it becomes a new player instead.
    */
   const hello = async (ws: WebSocket, connection: Connection, message: Extract<ClientMessage, { t: 'hello' }>) => {
-    if (connection.playerId || connection.handshaking) return;
+    if (connection.playerId || connection.handshaking) {return;}
     connection.handshaking = true;
     try {
       const { playerId, token } = message;
       if (typeof playerId === 'string' && typeof token === 'string' && room.verify({ playerId, token })) {
         const previous = sockets.get(playerId);
         const inUse = previous !== undefined && await isAlive(previous);
-        if (ws.readyState !== WebSocket.OPEN) return;
+        if (ws.readyState !== WebSocket.OPEN) {return;}
         const current = sockets.get(playerId);
         if (!inUse && (current === undefined || current === previous) && room.verify({ playerId, token })) {
           if (current) {
@@ -74,7 +74,7 @@ export function attachGameServer(http: Server, options: RoomOptions = {}): GameS
         }
       }
       const created = room.join();
-      if (created) return bind(ws, connection, created);
+      if (created) {return bind(ws, connection, created);}
       send(ws, { t: 'rejected', reason: 'ROOM_FULL' });
       ws.close(1000, 'room full');
     } finally {
@@ -84,10 +84,10 @@ export function attachGameServer(http: Server, options: RoomOptions = {}): GameS
 
   const handle = (ws: WebSocket, connection: Connection, raw: RawData) => {
     const message = parse(raw);
-    if (!message) return;
-    if (message.t === 'hello') return void hello(ws, connection, message);
+    if (!message) {return;}
+    if (message.t === 'hello') {return void hello(ws, connection, message);}
     const playerId = connection.playerId;
-    if (!playerId) return;
+    if (!playerId) {return;}
     switch (message.t) {
       case 'ready': return room.setReady(playerId, message.ready);
       case 'input': return room.input(playerId, message.commands);
@@ -108,7 +108,7 @@ export function attachGameServer(http: Server, options: RoomOptions = {}): GameS
     ws.on('close', () => {
       connections.delete(ws);
       const playerId = connection.playerId;
-      if (!playerId || sockets.get(playerId) !== ws) return;
+      if (!playerId || sockets.get(playerId) !== ws) {return;}
       sockets.delete(playerId);
       room.disconnect(playerId);
     });
@@ -135,7 +135,7 @@ export function attachGameServer(http: Server, options: RoomOptions = {}): GameS
       acc -= P.step;
       const moving = room.state === 'PLAYING' || room.petrifying;
       room.step();
-      if (moving && ++steps % STEPS_PER_FRAME === 0) frameDue = true;
+      if (moving && ++steps % STEPS_PER_FRAME === 0) {frameDue = true;}
     }
     if (room.revision !== sentRevision) {
       sentRevision = room.revision;
@@ -144,7 +144,7 @@ export function attachGameServer(http: Server, options: RoomOptions = {}): GameS
       frameDue = true;
     }
     const frame = frameDue ? room.frame() : null;
-    if (frame) broadcast({ t: 'frame', frame });
+    if (frame) {broadcast({ t: 'frame', frame });}
   }, 4);
 
   return {
@@ -153,14 +153,14 @@ export function attachGameServer(http: Server, options: RoomOptions = {}): GameS
       clearInterval(loop);
       clearInterval(heartbeat);
       http.off('upgrade', onUpgrade);
-      for (const ws of connections.keys()) ws.terminate();
+      for (const ws of connections.keys()) {ws.terminate();}
       wss.close();
     },
   };
 }
 
 function isAlive(ws: WebSocket): Promise<boolean> {
-  if (ws.readyState !== WebSocket.OPEN) return Promise.resolve(false);
+  if (ws.readyState !== WebSocket.OPEN) {return Promise.resolve(false);}
   return new Promise(resolve => {
     const done = (alive: boolean) => {
       clearTimeout(timer);
@@ -180,7 +180,7 @@ function isAlive(ws: WebSocket): Promise<boolean> {
 function parse(raw: RawData): ClientMessage | null {
   let data: unknown;
   try { data = JSON.parse(raw.toString()); } catch { return null; }
-  if (typeof data !== 'object' || data === null) return null;
+  if (typeof data !== 'object' || data === null) {return null;}
   const m = data as Record<string, unknown>;
   switch (m.t) {
     case 'hello':

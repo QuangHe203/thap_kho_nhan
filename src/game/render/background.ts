@@ -1,4 +1,4 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { GAME as G } from '../config';
 import { DriftingClouds } from './clouds';
 import { SeaRipples } from './ripples';
@@ -48,7 +48,7 @@ export class BackgroundRenderer {
     this.ripples = new SeaRipples(scene);
     this.ripples.graphics.setDepth(1);
     this.clouds = new DriftingClouds(scene, CLOUD_COUNT, CLOUD_TOP, CLOUD_BOTTOM);
-    for (const cloud of this.clouds.images) cloud.setDepth(2);
+    for (const cloud of this.clouds.images) {cloud.setDepth(2);}
     this.layout();
   }
 
@@ -62,7 +62,7 @@ export class BackgroundRenderer {
   }
 
   update(time: number) {
-    if (this.scene.scale.width !== this.viewWidth) this.layout();
+    if (this.scene.scale.width !== this.viewWidth) {this.layout();}
     this.clouds.update(Math.min(time - this.lastTime, 100) / 1000);
     this.lastTime = time;
     // The ripples sit on the painted sea between the horizon and where the front water covers it at rest.

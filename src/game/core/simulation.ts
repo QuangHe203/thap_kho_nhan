@@ -41,20 +41,20 @@ export class Simulation implements WorldView {
   };
   private readonly target: CommandTarget = {
     steer: change => this.steer(change),
-    hardDrop: () => { if (this.active) this.active.hardDrop = true; },
+    hardDrop: () => { if (this.active) {this.active.hardDrop = true;} },
     softDrop: () => { this.softDrop = true; },
     castSlot: slot => this.slots.use(slot, kind => this.casters[kind]()),
   };
   /** How each spell is cast; false when it cannot be right now. */
   private readonly casters: Record<SpellKind, () => boolean> = {
     ROOT: () => {
-      if (this.spells.giantActive) return false;
+      if (this.spells.giantActive) {return false;}
       this.magic.cast(this.active);
-      if (this.active) this.treeCasts++;
+      if (this.active) {this.treeCasts++;}
       return true;
     },
     ENLARGE: () => {
-      if (!this.spells.castGiant()) return false;
+      if (!this.spells.castGiant()) {return false;}
       this.giantCasts++;
       return true;
     },
@@ -135,36 +135,38 @@ export class Simulation implements WorldView {
     this.physics.step(P.step);
     this.updatePieces(dt);
     this.fallActive(dt);
-    if (isDefeat(this.lost)) return this.finish('GAME_OVER');
+    if (isDefeat(this.lost)) {return this.finish('GAME_OVER');}
     this.settleFalling();
     this.magic.bindTouching(this.pieces);
     this.magic.grow(this.pieces, this.active, dt);
     this.updateProgress(dt);
-    if (isVictory(this.hold)) return this.finish('VICTORY');
-    if (!this.active && !this.falling) this.spawn();
+    if (isVictory(this.hold)) {return this.finish('VICTORY');}
+    if (!this.active && !this.falling) {this.spawn();}
     return null;
   }
 
   /** The piece in hand is moved here, outside the physics world, so gravity never speeds it up or presses it into the tower. */
   private fallActive(dt: number) {
     const active = this.active;
-    if (!active) return;
-    const speed = active.hardDrop ? G.hardDropSpeed : this.softDrop ? G.softDropSpeed : G.activeFallSpeed;
+    if (!active) {return;}
+    let speed: number;
+    if (active.hardDrop) {speed = G.hardDropSpeed;}
+    else {speed = this.softDrop ? G.softDropSpeed : G.activeFallSpeed;}
     const squares = activeOutlines(active);
     const { distance, contact } = sweepDown(squares, this.obstacles(), speed * dt);
     active.y += distance;
-    if (contact) this.impact = { id: (this.impact?.id ?? 0) + 1, speed, ...contact };
+    if (contact) {this.impact = { id: (this.impact?.id ?? 0) + 1, speed, ...contact };}
     // Nothing can catch a piece that has passed the platform: physics takes it into the water.
-    else if (Math.min(...squares.map(s => s[0].y)) + distance <= this.platform[2].y) return;
+    else if (Math.min(...squares.map(s => s[0].y)) + distance <= this.platform[2].y) {return;}
     this.release(active);
   }
 
   private steer(change: (active: Active) => void) {
     const active = this.active;
-    if (!active || active.hardDrop) return;
+    if (!active || active.hardDrop) {return;}
     const moved = { ...active };
     change(moved);
-    if (!overlaps(activeOutlines(moved), this.obstacles())) Object.assign(active, moved);
+    if (!overlaps(activeOutlines(moved), this.obstacles())) {Object.assign(active, moved);}
   }
 
   private obstacles() {
@@ -175,8 +177,8 @@ export class Simulation implements WorldView {
     for (const p of [...this.pieces]) {
       p.age += dt;
       p.body.capFallSpeed(P.maxSpeed);
-      if (isLost(p)) this.discard(p);
-      else p.calm = calmTime(p, dt);
+      if (isLost(p)) {this.discard(p);}
+      else {p.calm = calmTime(p, dt);}
     }
   }
 
@@ -185,8 +187,8 @@ export class Simulation implements WorldView {
     p.body.remove();
     this.pieces.splice(this.pieces.indexOf(p), 1);
     this.magic.forget(p);
-    if (p.landed) this.placed--;
-    if (p === this.falling) this.falling = null;
+    if (p.landed) {this.placed--;}
+    if (p === this.falling) {this.falling = null;}
     this.lost++;
     // A piece falling off means the tower was not stable: the countdown starts over.
     this.lostThisStep = true;
@@ -194,7 +196,7 @@ export class Simulation implements WorldView {
 
   private settleFalling() {
     const f = this.falling;
-    if (!f || !hasSettled(f)) return;
+    if (!f || !hasSettled(f)) {return;}
     f.landed = true;
     this.placed++;
     this.falling = null;
@@ -210,15 +212,15 @@ export class Simulation implements WorldView {
   private finish(outcome: Outcome) {
     this.active = null;
     this.clearSpells();
-    if (outcome === 'GAME_OVER') this.petrifyQueue = [...this.pieces].sort((a, b) => bottom(b) - bottom(a));
+    if (outcome === 'GAME_OVER') {this.petrifyQueue = [...this.pieces].sort((a, b) => bottom(b) - bottom(a));}
     return outcome;
   }
 
   private petrify(dt: number) {
-    if (!this.petrifying) return;
+    if (!this.petrifying) {return;}
     this.petrifyClock += dt;
     // Tolerance keeps summed steps from slipping one step late.
-    if (this.petrifyClock < G.petrifyInterval - 1e-9) return;
+    if (this.petrifyClock < G.petrifyInterval - 1e-9) {return;}
     this.petrifyClock = 0;
     this.petrifyQueue.shift()!.stone = true;
   }

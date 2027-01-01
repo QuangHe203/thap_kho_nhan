@@ -1,4 +1,4 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { GAME as G } from '../config';
 
 /**
@@ -145,7 +145,7 @@ function drawHouse(ctx: CanvasRenderingContext2D) {
   ctx.lineWidth = 4;
   ctx.strokeRect(172, 120, 152, 118);
 
-  for (let i = 0; i < 6; i++) roundRect(ctx, 174, 124 + i * 18, 28, 18, 4, i % 2 === 0 ? '#9bb0d4' : '#7d90b5', OUTLINE, 2.5);
+  for (let i = 0; i < 6; i++) {roundRect(ctx, 174, 124 + i * 18, 28, 18, 4, i % 2 === 0 ? '#9bb0d4' : '#7d90b5', OUTLINE, 2.5);}
 
   roundRect(ctx, 292, 162, 38, 70, 6, '#5d6e94', OUTLINE, 3);
   roundRect(ctx, 296, 182, 30, 20, 4, '#4b5a7d', OUTLINE, 2.5);

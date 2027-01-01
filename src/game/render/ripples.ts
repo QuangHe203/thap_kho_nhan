@@ -62,7 +62,7 @@ export class SeaRipples {
   draw(left: number, width: number, top: number, bottom: number, seconds: number) {
     const g = this.gfx.clear();
     const band = bottom - top;
-    if (band <= 0) return;
+    if (band <= 0) {return;}
     const margin = RIPPLES.width[1];
     const span = width + margin * 2;
     for (const r of this.items) {

@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 
 type Graphics = Phaser.GameObjects.Graphics;
-type Point = { x: number; y: number };
+interface Point { x: number; y: number }
 type Segment = ['q', number, number, number, number] | ['l', number, number];
 
 const COLOR = { shadow: 0xc2d1f7, light: 0xe1f0ff };
@@ -76,13 +76,13 @@ export class DriftingClouds {
     const first = this.right === this.left;
     this.left = left;
     this.right = left + width;
-    if (first) this.clouds.forEach(c => this.respawn(c, rand(left, this.right)));
+    if (first) {this.clouds.forEach(c => this.respawn(c, rand(left, this.right)));}
   }
 
   update(dt: number) {
     for (const c of this.clouds) {
       c.image.x += c.speed * dt;
-      if (c.image.x - c.image.displayWidth * c.image.originX > this.right) this.respawn(c);
+      if (c.image.x - c.image.displayWidth * c.image.originX > this.right) {this.respawn(c);}
     }
   }
 
@@ -100,7 +100,7 @@ export class DriftingClouds {
 
 function layer(g: Graphics, color: number, ...ellipses: [number, number, number, number][]) {
   g.fillStyle(color, 1);
-  for (const [x, y, w, h] of ellipses) g.fillEllipse(x, y, w, h);
+  for (const [x, y, w, h] of ellipses) {g.fillEllipse(x, y, w, h);}
 }
 
 /** A shadow ellipse with a slightly smaller, shifted light ellipse on top. */

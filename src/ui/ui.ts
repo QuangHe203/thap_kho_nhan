@@ -25,7 +25,7 @@ export class UI {
     };
     elements.root.addEventListener('click', e => {
       const clicked = (e.target as HTMLElement).closest('button');
-      if (!clicked) return;
+      if (!clicked) {return;}
       clicked.blur(); // so Space drops a piece instead of pressing the button again
       handlers[clicked.dataset.action as UiAction]?.();
     });
@@ -41,7 +41,7 @@ export class UI {
 
   private syncLanes(towers: readonly TowerView[]) {
     const key = towers.map(t => t.playerId).join();
-    if (key === this.lanesKey) return;
+    if (key === this.lanesKey) {return;}
     this.lanesKey = key;
     this.elements.lanes.innerHTML = towers.map((tower, i) =>
       `<div class="lane${tower.local ? ' local' : ''}" style="--i:${laneOf(i, towers.length)}"><div class="lane-hud"></div><div class="lane-count"></div></div>`).join('');
@@ -53,18 +53,24 @@ export class UI {
   private renderLane(lane: Lane, tower: TowerView) {
     const s = tower.snapshot;
     const name = `<b class="name">${escape(tower.name)}${tower.local ? ' (you)' : ''}</b>`;
-    const badge = tower.winner ? '<span class="badge win">🏆 Winner</span>' : tower.eliminated ? '<span class="badge out">Out</span>' : '';
+    let badge = '';
+    if (tower.winner) {badge = '<span class="badge win">🏆 Winner</span>';}
+    else if (tower.eliminated) {badge = '<span class="badge out">Out</span>';}
     const hud = `${name}${badge}` +
       (s.vines > 0 ? `<span class="vines">Vines <b>${s.vines}</b></span>` : '') +
       (s.giants > 0 ? `<span class="giants">Giant <b>${s.giants}</b></span>` : '') + (s.hold > 0 && !tower.eliminated ? '<span>Hold steady!</span>' : '');
-    if (hud !== lane.hudText) lane.hud.innerHTML = lane.hudText = hud;
+    if (hud !== lane.hudText) {lane.hud.innerHTML = lane.hudText = hud;}
     this.renderCountdown(lane, tower);
   }
 
   /** "Get ready" before the first piece, then 3, 2, 1 in the middle of the lane while the tower holds at the goal line. */
   private renderCountdown(lane: Lane, { snapshot: s, eliminated }: TowerView) {
-    const text = eliminated ? '' : s.state === 'READY' ? 'Get ready' : s.hold > 0 && s.state === 'PLAYING' ? String(Math.max(1, Math.ceil(G.holdToWin - s.hold))) : '';
-    if (text === lane.countText) return;
+    let text = '';
+    if (!eliminated) {
+      if (s.state === 'READY') {text = 'Get ready';}
+      else if (s.hold > 0 && s.state === 'PLAYING') {text = String(Math.max(1, Math.ceil(G.holdToWin - s.hold)));}
+    }
+    if (text === lane.countText) {return;}
     lane.countText = text;
     // A fresh element restarts the pop animation for each number.
     lane.count.innerHTML = text && `<span class="${s.state === 'READY' ? 'get-ready' : ''}">${text}</span>`;

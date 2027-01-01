@@ -27,8 +27,8 @@ export class MatchFeed implements MatchSource {
 
   constructor(private client: RoomClient, events: EventBus<GameEvents>, private clock: () => number = () => performance.now()) {
     events.on('frame', frame => this.push(frame));
-    events.on('room', room => { if (room.towers.length === 0) this.previous = this.latest = null; });
-    events.on('status', status => { if (status === 'left' || status === 'rejected') this.previous = this.latest = null; });
+    events.on('room', room => { if (room.towers.length === 0) {this.previous = this.latest = null;} });
+    events.on('status', status => { if (status === 'left' || status === 'rejected') {this.previous = this.latest = null;} });
   }
 
   get match() { return this.latest?.match ?? 0; }
@@ -42,7 +42,7 @@ export class MatchFeed implements MatchSource {
 
   towers(): TowerView[] {
     const latest = this.latest;
-    if (!latest) return [];
+    if (!latest) {return [];}
     const t = this.previous ? Math.min(1, (this.clock() - this.receivedAt) / FRAME_MS) : 1;
     const room = this.client.room, me = this.client.playerId;
     return latest.towers.map(tower => {
@@ -73,12 +73,12 @@ export class MatchFeed implements MatchSource {
 function world(before: TowerFrame | undefined, now: TowerFrame, t: number) {
   const earlier = new Map(before?.pieces.map(p => [p.id, p]));
   const views = new Map<number, MutablePiece>();
-  for (const p of now.pieces) views.set(p.id, piece(earlier.get(p.id), p, t));
-  for (const p of now.pieces) views.get(p.id)!.vineSource = views.get(p.vineSource) ?? null;
+  for (const p of now.pieces) {views.set(p.id, piece(earlier.get(p.id), p, t));}
+  for (const p of now.pieces) {views.get(p.id)!.vineSource = views.get(p.vineSource) ?? null;}
   const bonds: BondView[] = [];
   for (const [a, b, growth] of now.bonds) {
     const va = views.get(a), vb = views.get(b);
-    if (va && vb) bonds.push({ a: va, b: vb, growth });
+    if (va && vb) {bonds.push({ a: va, b: vb, growth });}
   }
   return { pieces: [...views.values()], bonds, active: active(before?.active ?? null, now.active, t), next: now.next, nextHasVines: now.nextHasVines, impact: now.impact };
 }
@@ -98,6 +98,6 @@ function piece(before: PieceFrame | undefined, now: PieceFrame, t: number): Muta
 
 /** A piece in hand eases between frames; a new piece, turn or enlargement shows at once. */
 function active(before: Active | null, now: Active | null, t: number): Active | null {
-  if (!now || !before || before.kind !== now.kind || before.giant !== now.giant || !sameCells(before, now)) return now;
+  if (!now || !before || before.kind !== now.kind || before.giant !== now.giant || !sameCells(before, now)) {return now;}
   return { ...now, x: lerp(before.x, now.x, t), y: lerp(before.y, now.y, t) };
 }

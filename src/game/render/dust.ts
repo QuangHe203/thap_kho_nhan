@@ -1,4 +1,4 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { DUST as D, GAME as G } from '../config';
 import type { Impact } from '../types';
 
@@ -27,9 +27,9 @@ export class DustRenderer {
       p.y += p.vy * (1 - t) * dt;
       this.g.fillStyle(0xe8dcc0, 0.8 * (1 - t)).fillCircle(p.x, p.y, p.radius * (1 + t));
     }
-    if (!impact || impact.id === this.seen) return;
+    if (!impact || impact.id === this.seen) {return;}
     this.seen = impact.id;
-    if (impact.speed >= D.minSpeed) this.burst(impact);
+    if (impact.speed >= D.minSpeed) {this.burst(impact);}
   }
 
   private burst({ x, y, width, speed }: Impact) {

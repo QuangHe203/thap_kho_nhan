@@ -40,7 +40,7 @@ export class PreviewRenderer {
       this.g.lineStyle(1, 0x000000).strokePoints(body, true, true);
       this.g.fillStyle(0x4a4fd8).fillRect(left - inset, BOX.top, BOX.width + inset * 2, LID.height);
       this.bricks.upright(next, SHAPES[next], x, y, CELL);
-      if (vines) drawVines(this.top, SHAPES[next].map(([cx, cy]) => square(x + cx * CELL, y + cy * CELL, CELL)), { magic: true, scale: 0.33 });
+      if (vines) {drawVines(this.top, SHAPES[next].map(([cx, cy]) => square(x + cx * CELL, y + cy * CELL, CELL)), { magic: true, scale: 0.33 });}
     }
     this.bricks.end();
   }

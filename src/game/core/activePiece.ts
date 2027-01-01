@@ -10,7 +10,7 @@ export const cellSize = (a: Readonly<Active>) => G.cell * (a.giant ? GIANT_SPELL
 
 /** Grows the piece about the middle of its bottom edge, which stays where it is. */
 export function enlarge(a: Active) {
-  if (a.giant) return;
+  if (a.giant) {return;}
   const before = cellSize(a);
   a.giant = true;
   const grown = cellSize(a) - before;
